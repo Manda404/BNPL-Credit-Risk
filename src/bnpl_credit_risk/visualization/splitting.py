@@ -20,6 +20,7 @@ def plot_split_target_distribution(
     target_column: str,
     size: tuple[float, float] = (15, 6),
     save_path: str | Path | None = None,
+    title: str = "Stratified Train/Test Split",
 ) -> Figure:
     """Plot target-class bars grouped separately under Train and Test."""
     for split_name, frame in (("train", train_df), ("test", test_df)):
@@ -73,11 +74,43 @@ def plot_split_target_distribution(
     ax.set_xlabel("Dataset split")
     ax.set_ylabel("Share of split (%)")
     ax.set_title(
-        f"Target Distribution — {target_column} — Stratified Train/Test Split",
+        f"Target Distribution — {target_column} — {title}",
         fontweight="bold",
     )
     ax.legend(title="Target class")
     ax.grid(axis="y", linestyle="--", alpha=0.25)
     fig.tight_layout()
     save_and_close(fig, save_path)
+    return fig
+
+
+def plot_monthly_coverage(monthly_counts: pd.Series) -> Figure:
+    """Show the calendar coverage of the validated dataset before splitting."""
+    fig, ax = plt.subplots(figsize=(11, 3.5))
+    positions = np.arange(len(monthly_counts))
+    ax.bar(positions, monthly_counts, color=COLORS["main"])
+    if not monthly_counts.empty:
+        ax.set_xticks(
+            positions[::2],
+            labels=monthly_counts.index[::2].strftime("%b %Y"),
+            rotation=35,
+            ha="right",
+        )
+        empty_months = monthly_counts.index[monthly_counts.eq(0)]
+        gaps = empty_months.to_series().groupby(empty_months.asi8 - np.arange(len(empty_months)))
+        for _, months in gaps:
+            first = monthly_counts.index.get_loc(months.iloc[0])
+            last = monthly_counts.index.get_loc(months.iloc[-1])
+            ax.axvspan(first - 0.5, last + 0.5, color="#EEF0F3", zorder=0)
+            ax.text(
+                (first + last) / 2,
+                0.5,
+                f"No transactions\n{len(months)} months",
+                transform=ax.get_xaxis_transform(),
+                ha="center",
+                va="center",
+            )
+    ax.set(title="Monthly coverage before splitting", ylabel="Applications")
+    fig.tight_layout()
+    plt.close(fig)
     return fig

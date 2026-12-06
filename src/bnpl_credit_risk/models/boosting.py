@@ -1,4 +1,4 @@
-"""Native categorical boosting benchmark used by notebooks 04 and 05.
+"""Native categorical boosting benchmark used by notebooks 05 and 06.
 
 The notebook owns orchestration only. Model construction, fold isolation,
 native categorical preparation, early stopping and final refit live here so

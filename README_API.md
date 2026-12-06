@@ -1,6 +1,6 @@
-# API FastAPI — Guide du notebook 07
+# API FastAPI — Guide du notebook 08
 
-Ce guide explique comment utiliser l’API dans le [notebook 07](notebooks/07_realtime_inference.ipynb), comprendre une prédiction et vérifier les erreurs de validation.
+Ce guide explique comment utiliser l’API dans le [notebook 08](notebooks/08_realtime_inference.ipynb), comprendre une prédiction et vérifier les erreurs de validation.
 
 ## Ce que fait l’API
 

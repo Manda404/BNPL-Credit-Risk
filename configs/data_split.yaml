@@ -1,7 +1,7 @@
-# Materialized stratified train/test export used by 01_data_validation.ipynb.
-# This is intentionally separate from training.yaml, whose default split is
-# time-based for production model evaluation.
+# Materialized train/test export used by 01_data_validation.ipynb.
+# The requested fraction is approximate because the cutoff keeps whole days together.
 
+strategy: time_based
 test_size: 0.10
 random_seed: 42
 

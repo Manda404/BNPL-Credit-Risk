@@ -1,4 +1,4 @@
-"""Persistence for the development benchmark shared by notebooks 04 and 05."""
+"""Persistence for the development benchmark shared by notebooks 05 and 06."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ class BoostingBenchmarkStore:
             pointer_path = self._root / BENCHMARK_LATEST_FILENAME
             if not pointer_path.exists():
                 raise ArtifactNotFoundError(
-                    "No boosting benchmark found. Run notebook 04 and save its result first."
+                    "No boosting benchmark found. Run notebook 05 and save its result first."
                 )
             pointer = json.loads(pointer_path.read_text(encoding="utf-8"))
             version_dir = self._root / pointer["version"]

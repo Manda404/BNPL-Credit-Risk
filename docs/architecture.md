@@ -6,7 +6,7 @@
 configs/       YAML configuration (paths, data contract, features, model, training, inference, logging)
 data/          raw / interim / processed / predictions / reports
 artifacts/     models / benchmarks / metrics / figures / schemas (versioned outputs)
-notebooks/     thin consumers of the package (00-06)
+notebooks/     thin consumers of the package (00-08)
 scripts/       plain-Python entry points for cron/CI, wrapping the CLI commands
 src/bnpl_credit_risk/
 ├── cli.py               Typer CLI — the only place that maps pipeline outcomes to exit codes
@@ -41,7 +41,7 @@ tests/
   `ModelTrainer` owns the production sklearn pipeline, while
   `BoostingBenchmark` compares XGBoost, LightGBM and CatBoost with native
   categorical support. `BoostingBenchmarkStore` persists the development
-  hand-off between notebooks `04` and `05`.
+  hand-off between notebooks `05` and `06`.
 - **`evaluation`** answers "how good is this pipeline, and at what threshold?"
   — pure functions over `(y_true, y_prob)`, including calibration bins,
   threshold trade-offs, lift and cumulative gains; no I/O or side effects.
@@ -56,9 +56,9 @@ tests/
   `BoostingEvaluationPipeline` owns post-selection diagnostics. The progressive notebook flow writes leakage-safe
   partitions to `data/interim` and their deterministic feature-enriched
   counterparts to `data/processed`.
-- **`tracking`** records the model lifecycle in MLflow. Notebook `04` creates
+- **`tracking`** records the model lifecycle in MLflow. Notebook `05` creates
   one comparison parent run with nested XGBoost, LightGBM and CatBoost runs;
-  notebook `05` records the approved winner and its final diagnostics. A local
+  notebook `06` records the approved winner and its final diagnostics. A local
   SQLite backend and its artifacts live in the shared user-level platform
   `/Users/surelmanda/.mlflow`, outside every Git repository.
 - **`inference`** is IO-agnostic scoring (`Predictor`) plus a file-based
@@ -81,9 +81,9 @@ to `pipeline.predict_proba`.
 The native boosting benchmark is a development experiment, not a second
 production inference contract. Its versioned `benchmark.joblib` preserves OOF
 predictions, the winning estimator and its training-only categorical vocabulary
-between notebooks `04` and `05`. Once the experiment is accepted, the production
-artifact still has to be published through `ArtifactBundle` before notebook `06`.
-That explicit publication cell in notebook `05` records the approval flag,
+between notebooks `05` and `06`. Once the experiment is accepted, the production
+artifact still has to be published through `ArtifactBundle` before notebook `07`.
+That explicit publication cell in notebook `06` records the approval flag,
 selected native categorical adapter, frozen threshold, risk bands, metrics and
 feature schema. `BatchInferencePipeline` can then refuse unapproved artifacts.
 

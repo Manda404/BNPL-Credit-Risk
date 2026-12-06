@@ -98,11 +98,11 @@ poetry run bnpl-risk validate
 
 ### 3. Publish a model, then score it
 
-Run notebooks **00 → 05** for the guided model-development workflow. Complete the publication cell in notebook **05** before running **06** or **07**.
+Run notebooks **00 → 06** for the guided model-development workflow. Complete the publication cell in notebook **06** before running **07** or **08**.
 
 Generated model artifacts are ignored by Git. A fresh clone needs a locally published model, or a trusted artifact bundle copied into `artifacts/models/`; cloning the repository alone does not provide a runnable model.
 
-Already have an approved model? Go directly to [Run the API](#run-the-api) or open [notebook 06](notebooks/06_batch_inference.ipynb) for the detailed batch export.
+Already have an approved model? Go directly to [Run the API](#run-the-api) or open [notebook 07](notebooks/07_batch_inference.ipynb) for the detailed batch export.
 
 ## Notebook workflow
 
@@ -111,15 +111,16 @@ The notebooks call reusable Python classes from `src/bnpl_credit_risk/`. Model l
 | Notebook | Purpose | Main result |
 |---|---|---|
 | [00 — Data discovery](notebooks/00_data_discovery.ipynb) | Inspect the raw dataset | Initial data profile |
-| [01 — Data validation](notebooks/01_data_validation.ipynb) | Validate the contract and export a stratified split | Train/test CSV files |
+| [01 — Data validation](notebooks/01_data_validation.ipynb) | Audit customer IDs and date coverage, validate the contract, and export a chronological split | Train/test CSV files |
 | [02 — Exploratory analysis](notebooks/02_exploratory_data_analysis.ipynb) | Explore distributions, drift and leakage | Data diagnostics and application-time datasets |
 | [03 — Feature engineering](notebooks/03_feature_engineering.ipynb) | Build configured features | Prepared development/test datasets |
-| [04 — Model training](notebooks/04_model_training.ipynb) | Compare XGBoost, LightGBM and CatBoost | Saved benchmark and tracked runs |
-| [05 — Model evaluation](notebooks/05_model_evaluation.ipynb) | Evaluate the selected model, choose a threshold and publish | Approved inference artifact |
-| [06 — Batch inference](notebooks/06_batch_inference.ipynb) | Score the labeled test partition | `data/output/submission.csv` with 11 columns |
-| [07 — Real-time inference](notebooks/07_realtime_inference.ipynb) | Check the environment, launch the API and test HTTP requests | Two accepted requests, two validation errors and API/batch parity checks |
+| [04 — Statistical feature selection](notebooks/04_statistical_feature_selection.ipynb) | Screen development features for association with default, temporal stability, and redundancy | Statistical shortlist and review flags |
+| [05 — Model training](notebooks/05_model_training.ipynb) | Compare XGBoost, LightGBM and CatBoost | Saved benchmark and tracked runs |
+| [06 — Model evaluation](notebooks/06_model_evaluation.ipynb) | Evaluate the selected model, choose a threshold and publish | Approved inference artifact |
+| [07 — Batch inference](notebooks/07_batch_inference.ipynb) | Score the labeled test partition | `data/output/submission.csv` with 11 columns |
+| [08 — Real-time inference](notebooks/08_realtime_inference.ipynb) | Check the environment, launch the API and test HTTP requests | Two accepted requests, two validation errors and API/batch parity checks |
 
-Notebook 07 starts a local server with `poetry run bnpl-api`, supplies a temporary API key and includes a shutdown cell. Run it step by step; stop any existing server on port 8000 before launching another one.
+Notebook 08 starts a local server with `poetry run bnpl-api`, supplies a temporary API key and includes a shutdown cell. Run it step by step; stop any existing server on port 8000 before launching another one.
 
 ## Architecture
 
@@ -157,7 +158,7 @@ The API serves **`application_risk` only**. It rejects extra request fields, inc
 
 ## Published model snapshot
 
-The following values come from the locally published **`2026-08-28_131115`** artifact, produced by notebooks 04–05. They describe this run, not every future model or a production performance guarantee.
+The following values come from the locally published **`2026-08-28_131115`** artifact, produced by the training and evaluation notebooks before the workflow was renumbered. They describe this run, not every future model or a production performance guarantee.
 
 | Item | Value |
 |---|---|
@@ -175,7 +176,7 @@ The following values come from the locally published **`2026-08-28_131115`** art
 
 Business impact has not been measured in a live lending workflow. Before using scores to drive decisions, evaluate the default rate among accepted applications, approval rate, review volume and net credit losses under the proposed policy.
 
-The notebook workflow materializes a stratified split configured in `configs/data_split.yaml`. The separate CLI training workflow uses `configs/training.yaml`; its default time-based split is a different evaluation setup. Do not mix their reported metrics.
+The metrics above were measured on the former stratified notebook split. The notebook workflow now materializes a chronological holdout using `configs/data_split.yaml`. Rerun training and evaluation to report metrics for this holdout. The CLI training workflow uses its own settings in `configs/training.yaml`.
 
 Inspect the active artifact's metadata and metrics, or use authenticated `GET /v1/model` for the version and threshold currently served by the API.
 
@@ -255,7 +256,7 @@ Provide your own input file at that path. Required input fields follow the confi
 
 ### Export the labeled test partition
 
-Run **notebook 06** to create `data/output/submission.csv`. It uses the test dataset, keeps the observed target out of the model input and joins labels back by `user_id` after scoring.
+Run **notebook 07** to create `data/output/submission.csv`. It uses the test dataset, keeps the observed target out of the model input and joins labels back by `user_id` after scoring.
 
 | Column | Meaning |
 |---|---|
@@ -288,9 +289,9 @@ Column selection and output location are configured in [configs/inference.yaml](
 
 General paths can be overridden through `BNPL_*` variables, such as `BNPL_ARTIFACTS_DIR`. API settings use `BNPL_API_*`, including `API_KEY`, `MODEL_VERSION`, `ENVIRONMENT`, `HOST`, `PORT` and concurrency limits. The API configures its own JSON logging through `BNPL_API_LOG_LEVEL`.
 
-When enabled, MLflow records benchmark/model runs, metrics, predictions, diagnostic figures and publication information. Configure its storage before running notebooks 04–05. The serving API reads the local approved artifact registry; it does not require a running MLflow server to score requests.
+When enabled, MLflow records benchmark/model runs, metrics, predictions, diagnostic figures and publication information. Configure its storage before running notebooks 05–06. The serving API reads the local approved artifact registry; it does not require a running MLflow server to score requests.
 
-The Typer commands `bnpl-risk train` and `bnpl-risk evaluate` remain available for the separate sklearn/XGBoost workflow. Use notebooks 04–05 for the multi-model benchmark described above.
+The Typer commands `bnpl-risk train` and `bnpl-risk evaluate` remain available for the separate sklearn/XGBoost workflow. Use notebooks 05–06 for the multi-model benchmark described above.
 
 ## Docker deployment
 
@@ -318,7 +319,7 @@ poetry run python -m pytest tests/integration/test_realtime_api.py \
 
 poetry run python -m ruff check src/bnpl_credit_risk/api \
   tests/integration/test_realtime_api.py tests/integration/test_submission_export.py \
-  notebooks/07_realtime_inference.ipynb
+  notebooks/08_realtime_inference.ipynb
 poetry run python -m mypy src/bnpl_credit_risk/api --follow-imports=silent
 poetry check --lock
 ```
@@ -333,7 +334,7 @@ The [API checks workflow](.github/workflows/api-tests.yml) defines lint, type ch
 
 ```text
 configs/                         Versioned data, model and pipeline configuration
-notebooks/                       Guided workflow: 00 through 07
+notebooks/                       Guided workflow: 00 through 08
 src/bnpl_credit_risk/
 ├── api/                         FastAPI app, schemas, service, middleware and client
 ├── data/                        Loading, cleaning, validation, splitting and drift
@@ -366,4 +367,4 @@ docker-compose.api.yml          API runtime configuration
 | [Model card](docs/model_card.md) | Intended use and limitations of the original reference model |
 | [Notebook migration](docs/notebook_migration.md) | Correspondence with the original exploratory notebook |
 
-Historical modeling documentation describes earlier reference runs. For the model you actually serve, use its versioned metadata, metrics and threshold files and the results of notebook 05.
+Historical modeling documentation describes earlier reference runs. For the model you actually serve, use its versioned metadata, metrics and threshold files and the results of notebook 06.

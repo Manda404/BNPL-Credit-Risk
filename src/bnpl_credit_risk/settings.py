@@ -308,6 +308,7 @@ class DataSplitVisualizationConfig(BaseModel):
 
 
 class StratifiedDataSplitConfig(BaseModel):
+    strategy: Literal["stratified_random", "group_by_user", "time_based"] = "stratified_random"
     test_size: float = Field(gt=0, lt=1)
     random_seed: int
     output: DataSplitOutputConfig

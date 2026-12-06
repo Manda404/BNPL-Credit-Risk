@@ -70,7 +70,7 @@ class BatchPredictor:
         ):
             raise InferenceError(
                 f"Model version '{predictor.bundle.version}' is not approved for inference. "
-                "Complete notebook 05 and publish the approved model first."
+                "Complete notebook 06 and publish the approved model first."
             )
 
         loader = BNPLDataLoader(settings, config.data)

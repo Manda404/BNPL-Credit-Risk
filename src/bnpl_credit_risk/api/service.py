@@ -95,7 +95,7 @@ class RealtimeInferenceService:
         Ce contrôle est une vérification de compatibilité, pas une évaluation statistique."""
         bundle = self.predictor.bundle
         if bundle.metadata.get("approved_for_inference") is not True:
-            raise ValueError("Publish an approved model with notebook 05 before serving")
+            raise ValueError("Publish an approved model with notebook 06 before serving")
         if bundle.metadata.get("risk_scope") != "application_risk":
             raise ValueError("Checkout API requires an application_risk model")
         if self.config.model.risk_scope != "application_risk":

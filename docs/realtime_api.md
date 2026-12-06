@@ -1,11 +1,11 @@
-# API d'inférence en temps réel — notebook 07
+# API d'inférence en temps réel — notebook 08
 
 Pour découvrir chaque classe et le parcours d’une requête, commencer par le
 [README pédagogique de l’API](../README_API.md). Ce guide décrit son exploitation.
 
 ## Architecture et intégration
 
-Le notebook [07](../notebooks/07_realtime_inference.ipynb) teste le service ; le code
+Le notebook [08](../notebooks/08_realtime_inference.ipynb) teste le service ; le code
 exécuté en déploiement réside dans `src/bnpl_credit_risk/api/`.
 
 ```text
@@ -13,7 +13,7 @@ Requête JSON → middleware (taille, request_id, logs, métriques)
              → authentification X-API-Key + schéma Pydantic
              → RealtimeInferenceService
              → BNPLDataCleaner + BNPLDataValidator (règles configs/data.yaml)
-             → Predictor → artefact approuvé du notebook 05
+             → Predictor → artefact approuvé du notebook 06
              → probabilité + seuil publié + classe + risk_band + version + UTC
 ```
 
@@ -33,14 +33,14 @@ les variables de remboursement et les features calculées envoyées par un clien
 Le pipeline sauvegardé garde la responsabilité de ses transformations ; aucune
 opération de fit ou recalibration n'est exécutée par le service.
 
-Le modèle actuellement publié par 05 est un `FittedBoostingModel` : ses colonnes
+Le modèle actuellement publié par le notebook 06 est un `FittedBoostingModel` : ses colonnes
 numériques et son vocabulaire catégoriel sont conservés dans l'artefact. Les
 pipelines sklearn complets sont également acceptés quand leur contrat d'entrée
 correspond à v1. Le préchauffage détecte les incompatibilités avant la readiness.
 
 ## Démarrage local
 
-Depuis la racine, après publication du modèle à la fin de 05 :
+Depuis la racine, après publication du modèle à la fin du notebook 06 :
 
 ```bash
 poetry install
@@ -55,7 +55,7 @@ mode development ; utiliser **Authorize** avec la clé créée. Les variables de
 par Git. Ne pas laisser une variable `BNPL_API_MODEL_VERSION` vide : omettre la
 variable pour utiliser la configuration d'inférence, ou renseigner une version.
 
-Le notebook 07 lance Uvicorn en arrière-plan juste après les imports, avec une clé
+Le notebook 08 lance Uvicorn en arrière-plan juste après les imports, avec une clé
 aléatoire transmise au processus. La cellule suivante envoie un vrai POST de test
 sur `127.0.0.1:8000` et vérifie la réponse. Les tests complémentaires utilisent
 TestClient en mémoire. La cellule « Arrêter l’API » ferme le serveur créé par le
@@ -137,7 +137,7 @@ en production la version doit être exacte et la publication doit être immuable
 
 ## Exploitation
 
-- **Mise en ligne** : terminer 05, fournir le secret et la version, démarrer une
+- **Mise en ligne** : terminer le notebook 06, fournir le secret et la version, démarrer une
   instance, attendre `/health/ready`, vérifier un scoring connu, puis router le trafic.
 - **Mise à jour / rollback** : déployer une nouvelle instance avec une autre version
   approuvée. Le service ne recharge pas `latest` pendant une requête. Redéployer
@@ -177,7 +177,7 @@ un SLA ni simuler une charge de production.
 ```bash
 poetry run python -m pytest tests/integration/test_realtime_api.py --no-cov
 poetry run python -m ruff check src/bnpl_credit_risk/api tests/integration/test_realtime_api.py
-poetry run jupyter execute notebooks/07_realtime_inference.ipynb --output /tmp/07_realtime_inference.executed.ipynb
+poetry run jupyter execute notebooks/08_realtime_inference.ipynb --output /tmp/08_realtime_inference.executed.ipynb
 ```
 
 La suite couvre contrats, authentification, non-fuite des erreurs/logs, santé,

@@ -28,7 +28,7 @@ from bnpl_credit_risk.constants import (
     SPLIT_STRATIFIED_RANDOM,
     SPLIT_TIME_BASED,
 )
-from bnpl_credit_risk.exceptions import ConfigError
+from bnpl_credit_risk.exceptions import ConfigError, DataValidationError
 from bnpl_credit_risk.settings import SplitConfig
 
 
@@ -82,17 +82,28 @@ class TimeBasedSplitter(BaseSplitter):
         self._test_size = test_size
 
     def split(self, df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-        ordered = df.sort_values(self._date_column, kind="mergesort")
-        cutoff = int(len(ordered) * (1 - self._test_size))
-        train_df = ordered.iloc[:cutoff]
-        test_df = ordered.iloc[cutoff:]
-        if len(train_df) and len(test_df):
-            logger.bind(pipeline="data.splitting").info(
-                "Time-based split: train up to {}, test from {} onward",
-                train_df[self._date_column].max(),
-                test_df[self._date_column].min(),
-            )
-        return train_df, test_df
+        if self._date_column not in df:
+            raise DataValidationError(f"Missing date column '{self._date_column}'")
+        if not 0 < self._test_size < 1:
+            raise ConfigError("test_size must be strictly between 0 and 1")
+        dates = pd.to_datetime(df[self._date_column], errors="coerce")
+        if dates.isna().any():
+            raise DataValidationError("Time-based split requires a valid date on every row")
+        order = dates.argsort(kind="stable").to_numpy()
+        days = dates.iloc[order].dt.normalize()
+        cutoff_index = int(len(days) * (1 - self._test_size))
+        if not 0 < cutoff_index < len(days):
+            raise DataValidationError("Time-based split requires two non-empty windows")
+        cutoff_day = days.iloc[cutoff_index]
+        earlier = days.lt(cutoff_day).to_numpy()
+        if not earlier.any():
+            raise DataValidationError("The cutoff day leaves no earlier training rows")
+        logger.bind(pipeline="data.splitting").info(
+            "Time-based split: train up to {}, test from {} onward",
+            days[earlier].max(),
+            cutoff_day,
+        )
+        return df.iloc[order[earlier]], df.iloc[order[~earlier]]
 
 
 def get_splitter(

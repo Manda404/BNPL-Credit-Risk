@@ -1,4 +1,4 @@
-"""Validate, stratify, visualize and persist an in-memory dataframe."""
+"""Validate, split, visualize and persist an in-memory dataframe."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import pandas as pd
 from loguru import logger
 from matplotlib.figure import Figure
 
+from bnpl_credit_risk.constants import SPLIT_STRATIFIED_RANDOM
 from bnpl_credit_risk.data.partitioning import (
     DatasetSplit,
     SavedSplitPaths,
@@ -20,8 +21,9 @@ from bnpl_credit_risk.data.schemas import (
     prepared_training_input_schema,
     training_input_schema,
 )
+from bnpl_credit_risk.data.splitting import get_splitter
 from bnpl_credit_risk.data.validation import BNPLDataValidator
-from bnpl_credit_risk.settings import ProjectConfig, Settings
+from bnpl_credit_risk.settings import ProjectConfig, Settings, SplitConfig
 from bnpl_credit_risk.visualization.splitting import plot_split_target_distribution
 
 
@@ -34,8 +36,8 @@ class DataSplitPipelineResult:
 
 
 @dataclass(frozen=True)
-class StratifiedDataSplitPipeline:
-    """Orchestrate validation, stratified splitting, persistence and plotting."""
+class DataSplitPipeline:
+    """Orchestrate validation, splitting, persistence and plotting."""
 
     settings: Settings
     config: ProjectConfig
@@ -46,7 +48,7 @@ class StratifiedDataSplitPipeline:
         *,
         input_stage: Literal["raw", "prepared"] = "raw",
     ) -> DataSplitPipelineResult:
-        """Split ``df`` while preserving its target distribution.
+        """Split ``df`` using the materialized partition configuration.
 
         The dataframe is an explicit input so notebooks and callers always
         know which in-memory dataset is being split. Loading and cleaning
@@ -54,10 +56,8 @@ class StratifiedDataSplitPipeline:
         """
         log = logger.bind(pipeline="pipelines.data_split")
         split_config = self.config.data_split
-        log.info(
-            "Starting stratified data split pipeline test_size={:.1%}",
-            split_config.test_size,
-        )
+        strategy = split_config.strategy
+        log.info("Starting {} data split pipeline test_size={:.1%}", strategy, split_config.test_size)
 
         if input_stage == "prepared":
             schema = prepared_training_input_schema(
@@ -72,12 +72,34 @@ class StratifiedDataSplitPipeline:
         ).validate(df)
         dataframe = validation.valid
 
-        split = stratified_train_test_split(
-            dataframe,
-            target_column=self.config.data.target_column,
-            test_size=split_config.test_size,
-            random_seed=split_config.random_seed,
-        )
+        data_config = self.config.data
+        if strategy == SPLIT_STRATIFIED_RANDOM:
+            split = stratified_train_test_split(
+                dataframe,
+                target_column=data_config.target_column,
+                test_size=split_config.test_size,
+                random_seed=split_config.random_seed,
+            )
+        else:
+            splitter = get_splitter(
+                strategy,
+                SplitConfig(
+                    strategy=strategy,
+                    test_size=split_config.test_size,
+                    random_seed=split_config.random_seed,
+                ),
+                id_column=data_config.id_column,
+                date_column=data_config.date_column,
+                target_column=data_config.target_column,
+            )
+            train, test = splitter.split(dataframe)
+            split = DatasetSplit(
+                train=train.reset_index(drop=True),
+                test=test.reset_index(drop=True),
+                target_column=data_config.target_column,
+                test_size=split_config.test_size,
+                random_seed=split_config.random_seed,
+            )
         resolved_output_dir = self.settings.resolve(split_config.output.directory)
         paths = save_train_test_csv(
             split.train,
@@ -94,6 +116,7 @@ class StratifiedDataSplitPipeline:
             target_column=split.target_column,
             size=split_config.visualization.size,
             save_path=resolved_figure_path,
+            title=f"{strategy.replace('_', ' ').title()} Train/Test Split",
         )
         log.info(
             "Data split pipeline complete train={} test={} figure={}",
@@ -107,3 +130,17 @@ class StratifiedDataSplitPipeline:
             figure=figure,
             figure_path=resolved_figure_path,
         )
+
+
+class StratifiedDataSplitPipeline(DataSplitPipeline):
+    """Compatibility entry point for callers that request stratification."""
+
+    def run(
+        self,
+        df: pd.DataFrame,
+        *,
+        input_stage: Literal["raw", "prepared"] = "raw",
+    ) -> DataSplitPipelineResult:
+        split_config = self.config.data_split.model_copy(update={"strategy": SPLIT_STRATIFIED_RANDOM})
+        config = self.config.model_copy(update={"data_split": split_config})
+        return DataSplitPipeline(self.settings, config).run(df, input_stage=input_stage)

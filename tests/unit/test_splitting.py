@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from bnpl_credit_risk.data.splitting import get_splitter
+from bnpl_credit_risk.data.splitting import TimeBasedSplitter, get_splitter
 from bnpl_credit_risk.settings import SplitConfig
 
 
@@ -38,3 +38,17 @@ def test_time_based_split_orders_by_date(sample_df, project_config):
     train_df, test_df = splitter.split(sample_df)
     assert train_df["transaction_date"].max() <= test_df["transaction_date"].min()
     assert len(train_df) + len(test_df) == len(sample_df)
+
+
+def test_time_based_split_keeps_the_cutoff_day_together():
+    frame = pd.DataFrame({
+        "date": [
+            "2024-01-03 09:00", "2024-01-01 10:00", "2024-01-02 12:00",
+            "2024-01-01 11:00", "2024-01-02 14:00", "2024-01-02 08:00",
+        ],
+    })
+
+    train, test = TimeBasedSplitter("date", test_size=0.5).split(frame)
+
+    assert train.index.tolist() == [1, 3]
+    assert test.index.tolist() == [5, 2, 4, 0]

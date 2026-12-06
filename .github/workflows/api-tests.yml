@@ -27,7 +27,7 @@ jobs:
       - name: Check dependency lock
         run: poetry check --lock
       - name: Lint API and notebook
-        run: poetry run python -m ruff check src/bnpl_credit_risk/api tests/integration/test_realtime_api.py notebooks/07_realtime_inference.ipynb
+        run: poetry run python -m ruff check src/bnpl_credit_risk/api tests/integration/test_realtime_api.py notebooks/08_realtime_inference.ipynb
       - name: Typecheck API
         run: poetry run python -m mypy src/bnpl_credit_risk/api --follow-imports=silent
       - name: Test API and project regressions

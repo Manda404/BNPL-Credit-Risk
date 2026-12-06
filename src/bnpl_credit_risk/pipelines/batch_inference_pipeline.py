@@ -1,4 +1,4 @@
-"""Class-based orchestration for configured batch inference and notebook 06."""
+"""Class-based orchestration for configured batch inference and notebook 07."""
 
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ class BatchInferencePipeline:
         if not ready_for_scoring:
             blocking_reason = (
                 f"Model version '{predictor.bundle.version}' is not approved. "
-                "Run notebook 05 through section 8 to publish the validated model."
+                "Run notebook 06 through section 8 to publish the validated model."
             )
         return {
             "model_version": predictor.bundle.version,

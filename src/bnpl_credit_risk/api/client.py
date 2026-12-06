@@ -1,4 +1,4 @@
-"""Client Python réutilisable par le notebook 07 et les consommateurs de l'API."""
+"""Client Python réutilisable par le notebook 08 et les consommateurs de l'API."""
 
 from typing import Any
 

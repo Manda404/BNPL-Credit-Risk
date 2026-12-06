@@ -1,4 +1,4 @@
-"""Post-selection diagnostics for the winner of notebook 04."""
+"""Post-selection diagnostics for the winner of notebook 05."""
 
 from __future__ import annotations
 
@@ -87,7 +87,7 @@ class BoostingEvaluationPipeline:
         if len(y_development) != len(probability):
             raise ValueError(
                 "Development rows no longer match saved OOF predictions. "
-                "Rerun notebook 04 before notebook 05."
+                "Rerun notebook 05 before notebook 06."
             )
 
         threshold_details = ThresholdSelector(self.config.training.threshold).select(
@@ -217,7 +217,7 @@ class BoostingEvaluationPipeline:
         model_card = (
             f"# BNPL Credit Risk — {benchmark.best_model_name}\n\n"
             "Approved after out-of-fold model selection, calibration diagnostics, "
-            "threshold analysis and one final test evaluation in notebooks 04/05.\n"
+            "threshold analysis and one final test evaluation in notebooks 05/06.\n"
         )
         bundle = ArtifactBundle(
             pipeline=benchmark.selected_model,

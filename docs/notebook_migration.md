@@ -24,13 +24,13 @@ Source: [Dev/bnpl-credit-risk-eda-feature-engineering-xgboost.ipynb](../Dev/bnpl
 | Cell 20 — confusion matrix, ROC curve plots | `visualization/evaluation.py` | `plot_confusion_matrix`, `plot_roc_curve` |
 | Cell 21 — feature importance plot | `visualization/evaluation.py` | `plot_feature_importance` |
 | Cell 22 — `StratifiedKFold` cross-validation | `pipelines/training_pipeline.py` | inlined, corrected to run on the train split only |
-| Notebook 04 — three native boosting candidates | `models/boosting.py`, `pipelines/boosting_benchmark_pipeline.py` | `BoostingBenchmark`, `BoostingBenchmarkPipeline` |
-| Notebook 04 — repeated comparison figures | `visualization/boosting.py` | `BoostingBenchmarkVisualizer` |
-| Notebook 05 — calibration, threshold, lift and gains | `evaluation/diagnostics.py`, `pipelines/boosting_evaluation_pipeline.py` | `BoostingEvaluationPipeline`, `ThresholdTradeoffAnalyzer` |
-| Notebook 05 — feature importance and SHAP views | `visualization/model_diagnostics.py` | `ModelDiagnosticsVisualizer` |
-| Notebook 05 — publish the approved winner | `pipelines/boosting_evaluation_pipeline.py`, `models/persistence.py` | `BoostingEvaluationPipeline.publish`, `ArtifactBundle` |
-| Notebook 06 — target-free batch scoring | `pipelines/batch_inference_pipeline.py`, `inference/batch.py` | `BatchInferencePipeline`, `BatchPredictor` |
-| Notebook 06 — portfolio inference overview | `visualization/inference.py` | `BatchInferenceVisualizer` |
+| Notebook 05 — three native boosting candidates | `models/boosting.py`, `pipelines/boosting_benchmark_pipeline.py` | `BoostingBenchmark`, `BoostingBenchmarkPipeline` |
+| Notebook 05 — repeated comparison figures | `visualization/boosting.py` | `BoostingBenchmarkVisualizer` |
+| Notebook 06 — calibration, threshold, lift and gains | `evaluation/diagnostics.py`, `pipelines/boosting_evaluation_pipeline.py` | `BoostingEvaluationPipeline`, `ThresholdTradeoffAnalyzer` |
+| Notebook 06 — feature importance and SHAP views | `visualization/model_diagnostics.py` | `ModelDiagnosticsVisualizer` |
+| Notebook 06 — publish the approved winner | `pipelines/boosting_evaluation_pipeline.py`, `models/persistence.py` | `BoostingEvaluationPipeline.publish`, `ArtifactBundle` |
+| Notebook 07 — target-free batch scoring | `pipelines/batch_inference_pipeline.py`, `inference/batch.py` | `BatchInferencePipeline`, `BatchPredictor` |
+| Notebook 07 — portfolio inference overview | `visualization/inference.py` | `BatchInferenceVisualizer` |
 | *(absent from notebook)* | `evaluation/thresholding.py`, `evaluation/business_metrics.py` | `ThresholdSelector`, `business_cost` |
 | *(absent from notebook)* | `models/calibration.py`, `visualization/calibration.py` | `ProbabilityCalibrator`, calibration curve plots |
 | *(absent from notebook)* | `models/persistence.py`, `models/registry.py` | `ArtifactBundle`, `resolve_model_dir` |

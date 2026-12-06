@@ -1,4 +1,4 @@
-"""Pipeline for the leakage-safe three-model benchmark in notebook 04."""
+"""Pipeline for the leakage-safe three-model benchmark in notebook 05."""
 
 from __future__ import annotations
 

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from bnpl_credit_risk.data.splitting import TimeBasedSplitter
 from bnpl_credit_risk.exceptions import DataValidationError
 
 
@@ -104,21 +105,8 @@ class DataDriftReport:
         if not 0 < recent_fraction < 1:
             raise ValueError("recent_fraction must be strictly between 0 and 1")
 
-        ordered = df.copy()
-        ordered[self.date_column] = pd.to_datetime(
-            ordered[self.date_column], errors="coerce"
-        )
-        if ordered[self.date_column].isna().any():
-            raise DataValidationError(
-                f"Temporal drift found unparseable values in '{self.date_column}'"
-            )
-        ordered = ordered.sort_values(self.date_column).reset_index(drop=True)
-        split_index = int(len(ordered) * (1 - recent_fraction))
-        if split_index <= 0 or split_index >= len(ordered):
-            raise DataValidationError("Temporal drift produced an empty time window")
-
-        reference = ordered.iloc[:split_index].copy()
-        current = ordered.iloc[split_index:].copy()
+        dated = df.assign(**{self.date_column: pd.to_datetime(df[self.date_column], errors="coerce")})
+        reference, current = TimeBasedSplitter(self.date_column, recent_fraction).split(dated)
         return TemporalDriftResult(
             reference=reference,
             current=current,

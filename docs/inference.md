@@ -7,13 +7,13 @@ built here — see [inference/realtime.py](../src/bnpl_credit_risk/inference/rea
 ## Publication prerequisite
 
 Artifacts under `artifacts/benchmarks/` are development results and cannot be
-used for scoring. After notebook `04` selects the best ranking model, notebook
-`05` verifies calibration, freezes the decision threshold, evaluates the
+used for scoring. After notebook `05` selects the best ranking model, notebook
+`06` verifies calibration, freezes the decision threshold, evaluates the
 reserved test once and explicitly publishes an `ArtifactBundle` under
 `artifacts/models/` with `approved_for_inference: true`.
 
 When `require_approved_model` is enabled in `configs/inference.yaml`, notebook
-`06` and the batch pipeline reject legacy or unapproved artifacts. This keeps
+`07` and the batch pipeline reject legacy or unapproved artifacts. This keeps
 `latest.json` from silently routing scoring to an old experiment.
 
 ## Batch contract
@@ -50,7 +50,7 @@ Steps (`inference/batch.py::BatchPredictor.run`):
 
 ### Notebook test submission
 
-Notebook `06` uses `data/processed/test_features.csv` as a labeled evaluation
+Notebook `07` uses `data/processed/test_features.csv` as a labeled evaluation
 partition. `BatchInferencePipeline.run_test_submission` preserves the target in
 a separate Series, delegates scoring to `BatchPredictor` (which drops the target
 before model input), then reconciles rows by `user_id`. It writes the detailed

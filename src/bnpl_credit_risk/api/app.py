@@ -95,7 +95,7 @@ def create_app(
     app = FastAPI(
         title="BNPL Credit Risk — Realtime Inference",
         version="1.0.0",
-        description="Scoring application_risk avec le modèle approuvé du notebook 05.",
+        description="Scoring application_risk avec le modèle approuvé du notebook 06.",
         lifespan=lifespan,
         docs_url="/docs" if docs_enabled else None,
         redoc_url=None,
