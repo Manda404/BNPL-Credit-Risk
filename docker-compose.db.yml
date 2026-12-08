@@ -1,0 +1,25 @@
+# Base opérationnelle de la plateforme (docs/agent/decisions.md, D1-D3).
+# Démarrage : make db-up. Les mots de passe viennent de .env (voir .env.example).
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: bnpl-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bnpl
+      POSTGRES_USER: bnpl_owner
+      POSTGRES_PASSWORD: ${BNPL_DB_OWNER_PASSWORD:?Set BNPL_DB_OWNER_PASSWORD in .env}
+      BNPL_DB_AGENT_PASSWORD: ${BNPL_DB_AGENT_PASSWORD:?Set BNPL_DB_AGENT_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:55433:5432" # own port, local only: never shared with another project
+    volumes:
+      - bnpl_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bnpl_owner -d bnpl"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  bnpl_pgdata:

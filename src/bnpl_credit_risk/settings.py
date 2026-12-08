@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     logs_dir: str = "logs"
     log_level: str = "INFO"
     random_seed: int = 42
+    # Operational database (docker-compose.db.yml). Passwords come from .env.
+    database_url: str = "postgresql+psycopg://bnpl_owner@127.0.0.1:55433/bnpl"
+    database_readonly_url: str = "postgresql+psycopg://agent_readonly@127.0.0.1:55433/bnpl"
 
     def resolve(self, relative_path: str) -> Path:
         path = Path(relative_path)

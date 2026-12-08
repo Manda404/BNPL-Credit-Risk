@@ -36,9 +36,35 @@ jobs:
   tests:
     name: Tests and coverage
     runs-on: ubuntu-latest
+    services:
+      # Same server as docker-compose.db.yml; throwaway CI-only passwords.
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: bnpl
+          POSTGRES_USER: bnpl_owner
+          POSTGRES_PASSWORD: ci-owner
+        ports:
+          - 55433:5432
+        options: >-
+          --health-cmd "pg_isready -U bnpl_owner -d bnpl"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      BNPL_DATABASE_URL: postgresql+psycopg://bnpl_owner:ci-owner@127.0.0.1:55433/bnpl
+      BNPL_DATABASE_READONLY_URL: postgresql+psycopg://agent_readonly:ci-agent@127.0.0.1:55433/bnpl
+      BNPL_REQUIRE_DB: "1" # database tests fail instead of being skipped
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-poetry
+      - name: Create database roles
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "55433"
+          PGUSER: bnpl_owner
+          PGPASSWORD: ci-owner
+          PGDATABASE: bnpl
+          BNPL_DB_AGENT_PASSWORD: ci-agent
+        run: bash docker/postgres/init/01_roles.sh
       - name: Unit and integration tests
         # Coverage threshold: [tool.coverage.report] fail_under in pyproject.toml.
         run: poetry run python -m pytest --cov-report=xml

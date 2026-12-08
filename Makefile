@@ -1,4 +1,5 @@
-.PHONY: install lint format format-check typecheck test ci predict-batch clean serve-api test-api
+.PHONY: install lint format format-check typecheck test ci predict-batch clean serve-api test-api \
+	db-up db-down db-reset db-migrate db-psql db-diagram
 
 install:
 	poetry install
@@ -34,3 +35,28 @@ serve-api:
 
 test-api:
 	poetry run python -m pytest tests/integration/test_realtime_api.py --no-cov
+
+# Base opérationnelle (docker-compose.db.yml). Copier .env.example en .env d'abord.
+DB_COMPOSE = docker compose --env-file .env -f docker-compose.db.yml
+
+db-up:
+	$(DB_COMPOSE) up -d --wait
+
+db-down:
+	$(DB_COMPOSE) down
+
+# Supprime le volume : la base repart de zéro (rôles recréés, schéma à migrer).
+db-reset:
+	$(DB_COMPOSE) down -v
+	$(DB_COMPOSE) up -d --wait
+	$(MAKE) db-migrate
+
+db-migrate:
+	poetry run alembic upgrade head
+
+db-psql:
+	$(DB_COMPOSE) exec postgres psql -U bnpl_owner -d bnpl
+
+# Régénère docs/agent/images/schema_base_de_donnees.png depuis les modèles SQLAlchemy.
+db-diagram:
+	poetry run python -m bnpl_credit_risk.data_platform.diagram

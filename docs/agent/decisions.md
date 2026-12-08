@@ -1,0 +1,32 @@
+# Décisions — plateforme de données et agents
+
+Une ligne par décision, avec sa raison. Une décision « à confirmer » est une
+proposition par défaut : elle ne bloque pas les sprints en cours et sera
+tranchée avant le sprint indiqué.
+
+## Prises (bloquent S1 à S5)
+
+| # | Date | Sujet | Décision | Raison |
+|---|---|---|---|---|
+| D1 | 2026-12-08 | Base de données | **PostgreSQL 17** en Docker (`docker-compose.db.yml`) | Rôles et droits (agent en lecture seule), vues, multi-utilisateur ; même pattern que RetainFlow |
+| D2 | 2026-12-08 | Port local | **55433**, lié à `127.0.0.1` uniquement | Propre au projet (RetainFlow utilise 55432), jamais exposé sur le réseau |
+| D3 | 2026-12-08 | Rôles | `bnpl_owner` (propriétaire, migrations) et `agent_readonly` (aucun droit tant que les vues du sprint 5 n'existent pas) | L'agent ne doit jamais pouvoir écrire, ni lire les données personnelles brutes |
+| D4 | 2026-12-08 | Schéma | Toutes les tables dans le schéma **`bnpl`** ; noms de tables et de colonnes en anglais, au singulier | Isoler le projet dans la base ; cohérence avec le code |
+| D5 | 2026-12-08 | Migrations | **Alembic**, une migration initiale pour tout le schéma du README, puis une migration par changement | Le schéma est conçu d'un bloc ; le découpage en trois migrations prévu au plan n'apporte rien |
+| D6 | 2026-12-08 | Accès | SQLAlchemy 2 + psycopg 3 ; DSN dans `.env` (`BNPL_DATABASE_URL`, `BNPL_DATABASE_READONLY_URL`), jamais dans Git | Pas de secret dans le dépôt |
+| D7 | 2026-12-08 | Aléatoire | Graine unique **42** (déjà `random_seed` dans `Settings`) pour toutes les données synthétiques | Base identique à chaque reconstruction |
+| D8 | 2026-12-08 | Colonne témoin | `campaign_target.arm` (`treated` / `control`) au lieu de `group` | `group` est un mot réservé SQL |
+| D9 | 2026-12-08 | Variables de fuite | `risk_score` et `customer_segment` sont rangés dans `loan_outcome`, avec les autres informations postérieures à l'octroi | Ce sont des variables marquées comme fuite ; elles ne doivent pas être lisibles par le scoring |
+
+## À confirmer (ne bloquent pas S0 à S2)
+
+| # | Sujet | Proposition par défaut | À trancher avant |
+|---|---|---|---|
+| Q1 | Utilisateur cible | Analyste risque (lecture du portefeuille, explication, recommandation) | S10 |
+| Q2 | Chargement de `test.csv` | D'un coup d'abord ; rejeu par date en option | S4 |
+| Q3 | Interface | Streamlit pour la démo, outils exposés en serveur MCP ensuite | S17 |
+| Q4 | `age` et `location` | Gardés dans le modèle actuel ; jamais proposés comme levier ; audit d'équité au S18 | S7 |
+| Q5 | Relance : uplift et coût par défaut | Uplift 5 / 15 / 30 % en sensibilité ; coût de contact repris de la config métier | S8 |
+| Q6 | Agents | Un même LLM avec un prompt et des outils par agent, sous un orchestrateur | S10 |
+| Q7 | Visualisation | Gabarits seulement en première version ; code libre en bac à sable plus tard | S14 |
+| Q8 | LLM et SDK | À choisir au moment du sprint, avec le modèle le plus récent disponible | S10 |

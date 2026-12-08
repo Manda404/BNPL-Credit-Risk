@@ -18,6 +18,7 @@ poetry.lock.bak
 # Env
 .env
 .env.*
+!.env.example
 
 # Data (raw dataset is small and versioned intentionally; generated data is not)
 data/interim/*

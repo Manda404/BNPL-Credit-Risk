@@ -115,16 +115,21 @@ application        une demande BNPL         application_id, customer_id, merchan
                                             product_category, bnpl_installments,
                                             debt_to_income_ratio, transaction_date
 loan_outcome       arrive APRÈS l'octroi    application_id, default_flag,
-                                            repayment_delay_days, missed_payments, observed_at
+                                            repayment_delay_days, missed_payments,
+                                            risk_score, customer_segment, observed_at
 prediction         chaque score calculé     prediction_id, application_id, model_version,
                                             pd, decision, threshold, scored_at
 explanation        motifs d'une prédiction  prediction_id, feature, value, shap_value, rank
 campaign           une action décidée       campaign_id, name, type, assumption_uplift,
                                             cost_per_contact, created_by, created_at
-campaign_target    qui est ciblé            campaign_id, application_id, group (treated|control)
+campaign_target    qui est ciblé            campaign_id, application_id, arm (treated|control)
 audit_log          qui a demandé quoi       event_id, user, agent, question, tool, arguments,
                                             sql_text, model_version, at
 ```
+
+Implémenté dans `src/bnpl_credit_risk/data_platform/models.py` et la migration
+initiale (`migrations/versions/`). Choix détaillés dans [decisions.md](decisions.md).
+Architecture, schéma en image et liens entre tables : [base_de_donnees.md](base_de_donnees.md).
 
 Tables de référence et synthétiques reliées à celles-ci : `country`,
 `product_category`, `employment_type`, `merchant`, `installment_schedule`,
