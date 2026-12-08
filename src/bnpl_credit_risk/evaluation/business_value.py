@@ -1,4 +1,4 @@
-"""Money view of the credit decisions (notebook 09).
+"""Money view of the credit decisions (notebook 07).
 
 Each application is a loan of `purchase_amount` repaid in `bnpl_installments`
 monthly payments, the first one at checkout. With the assumptions of
@@ -220,6 +220,66 @@ def forecast_vs_realized_by_group(
     table.insert(0, "Approved", frame.groupby("group").size())
     table.index.name = groups.name
     return table
+
+
+def error_costs(flows: pd.DataFrame, y: np.ndarray, approved: np.ndarray) -> pd.DataFrame:
+    """Decision × outcome in money: the confusion matrix of the policy.
+
+    Amounts are signed as they hit the lender's P&L when the loan is approved
+    (profit earned, loss suffered), or as what the decision saved or gave up
+    when it is rejected (loss avoided, profit forgone). Only approved loans have
+    an outcome in production; the rejected row needs a historical replay.
+    """
+    taken = np.asarray(approved).astype(bool)
+    defaulted = np.asarray(y).astype(int) == 1
+    profit = realized_profit(flows, y)
+    cells = [
+        ("Approved", "Repaid", "Correct", "Profit earned", taken & ~defaulted, profit),
+        ("Approved", "Defaulted", "Error", "Loss suffered", taken & defaulted, profit),
+        ("Rejected", "Defaulted", "Correct", "Loss avoided", ~taken & defaulted, -profit),
+        (
+            "Rejected",
+            "Repaid",
+            "Error",
+            "Profit forgone",
+            ~taken & ~defaulted,
+            -flows["profit_if_repaid"].clip(lower=0).to_numpy(),
+        ),
+    ]
+    return pd.DataFrame(
+        [
+            {
+                "Decision": decision,
+                "Outcome": outcome,
+                "Result": result,
+                "Meaning": meaning,
+                "Applications": int(mask.sum()),
+                "Amount": float(amount[mask].sum()),
+                "Observable in production": decision == "Approved",
+            }
+            for decision, outcome, result, meaning, mask, amount in cells
+        ]
+    )
+
+
+def costly_errors(
+    flows: pd.DataFrame, y: np.ndarray, probability: np.ndarray, approved: np.ndarray
+) -> pd.DataFrame:
+    """Approved loans that defaulted, most expensive first: the errors the lender pays for."""
+    taken = np.asarray(approved).astype(bool)
+    errors = taken & (np.asarray(y).astype(int) == 1)
+    table = pd.DataFrame(
+        {
+            "amount": flows["amount"].to_numpy(),
+            "installments": flows["installments"].to_numpy().astype(int),
+            "default_probability": np.asarray(probability),
+            "break_even_pd": flows["break_even_pd"].to_numpy(),
+            "net_loss": -realized_profit(flows, y),
+        },
+        index=flows.index,
+    )[errors]
+    table["margin_to_threshold"] = table["break_even_pd"] - table["default_probability"]
+    return table.sort_values("net_loss", ascending=False)
 
 
 # --------------------------------------------------------------------------- #

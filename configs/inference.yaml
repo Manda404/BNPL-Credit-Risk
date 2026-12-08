@@ -21,7 +21,7 @@ output:
     - model_version
     - scoring_timestamp
 
-# Export détaillé du notebook 07 : scoring, vérité terrain et traçabilité.
+# Export détaillé du notebook 08 : scoring, vérité terrain et traçabilité.
 submission_columns:
   - user_id
   - default_probability

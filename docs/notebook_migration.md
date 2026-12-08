@@ -29,8 +29,8 @@ Source: [Dev/bnpl-credit-risk-eda-feature-engineering-xgboost.ipynb](../Dev/bnpl
 | Notebook 06 — calibration, threshold, lift and gains | `evaluation/diagnostics.py`, `pipelines/boosting_evaluation_pipeline.py` | `BoostingEvaluationPipeline`, `ThresholdTradeoffAnalyzer` |
 | Notebook 06 — feature importance and SHAP views | `visualization/model_diagnostics.py` | `ModelDiagnosticsVisualizer` |
 | Notebook 06 — publish the approved winner | `pipelines/boosting_evaluation_pipeline.py`, `models/persistence.py` | `BoostingEvaluationPipeline.publish`, `ArtifactBundle` |
-| Notebook 07 — target-free batch scoring | `pipelines/batch_inference_pipeline.py`, `inference/batch.py` | `BatchInferencePipeline`, `BatchPredictor` |
-| Notebook 07 — portfolio inference overview | `visualization/inference.py` | `BatchInferenceVisualizer` |
+| Notebook 08 — target-free batch scoring | `pipelines/batch_inference_pipeline.py`, `inference/batch.py` | `BatchInferencePipeline`, `BatchPredictor` |
+| Notebook 08 — portfolio inference overview | `visualization/inference.py` | `BatchInferenceVisualizer` |
 | *(absent from notebook)* | `evaluation/thresholding.py`, `evaluation/business_metrics.py` | `ThresholdSelector`, `business_cost` |
 | *(absent from notebook)* | `models/calibration.py`, `visualization/calibration.py` | `ProbabilityCalibrator`, calibration curve plots |
 | *(absent from notebook)* | `models/persistence.py`, `models/registry.py` | `ArtifactBundle`, `resolve_model_dir` |

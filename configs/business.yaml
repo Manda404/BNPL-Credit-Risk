@@ -1,9 +1,9 @@
-# Unit economics of one BNPL loan, used by notebook 09 to turn model decisions
+# Unit economics of one BNPL loan, used by notebook 07 to turn model decisions
 # into money. Amounts are in the currency of purchase_amount.
 #
 # Every value below is an assumption, chosen in the range public BNPL providers
 # report. Replace them with the finance team's figures before quoting results;
-# notebook 09 shows how sensitive the conclusions are to each of them.
+# notebook 07 shows how sensitive the conclusions are to each of them.
 
 currency: "$"
 

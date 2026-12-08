@@ -1,4 +1,4 @@
-"""Vérifie le CSV enrichi du notebook 07 avec des artefacts isolés et déterministes."""
+"""Vérifie le CSV enrichi du notebook 08 avec des artefacts isolés et déterministes."""
 
 from pathlib import Path
 

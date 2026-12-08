@@ -1,11 +1,11 @@
-# API d'inférence en temps réel — notebook 08
+# API d'inférence en temps réel — notebook 09
 
 Pour découvrir chaque classe et le parcours d’une requête, commencer par le
 [README pédagogique de l’API](../README_API.md). Ce guide décrit son exploitation.
 
 ## Architecture et intégration
 
-Le notebook [08](../notebooks/08_realtime_inference.ipynb) teste le service ; le code
+Le notebook [09](../notebooks/09_realtime_inference.ipynb) teste le service ; le code
 exécuté en déploiement réside dans `src/bnpl_credit_risk/api/`.
 
 ```text
@@ -55,7 +55,7 @@ mode development ; utiliser **Authorize** avec la clé créée. Les variables de
 par Git. Ne pas laisser une variable `BNPL_API_MODEL_VERSION` vide : omettre la
 variable pour utiliser la configuration d'inférence, ou renseigner une version.
 
-Le notebook 08 lance Uvicorn en arrière-plan juste après les imports, avec une clé
+Le notebook 09 lance Uvicorn en arrière-plan juste après les imports, avec une clé
 aléatoire transmise au processus. La cellule suivante envoie un vrai POST de test
 sur `127.0.0.1:8000` et vérifie la réponse. Les tests complémentaires utilisent
 TestClient en mémoire. La cellule « Arrêter l’API » ferme le serveur créé par le
@@ -177,7 +177,7 @@ un SLA ni simuler une charge de production.
 ```bash
 poetry run python -m pytest tests/integration/test_realtime_api.py --no-cov
 poetry run python -m ruff check src/bnpl_credit_risk/api tests/integration/test_realtime_api.py
-poetry run jupyter execute notebooks/08_realtime_inference.ipynb --output /tmp/08_realtime_inference.executed.ipynb
+poetry run jupyter execute notebooks/09_realtime_inference.ipynb --output /tmp/09_realtime_inference.executed.ipynb
 ```
 
 La suite couvre contrats, authentification, non-fuite des erreurs/logs, santé,

@@ -193,3 +193,33 @@ def test_control_group_with_every_rejection_recovers_the_true_value(business, po
     assert sample.index.name.startswith(f"{round(0.1 * (~approved).sum())} control loans")
     with pytest.raises(ValueError):
         bv.control_group_estimate(flows, y, approved, share=0.0)
+
+
+def test_error_costs_split_every_application_into_four_cells(business, portfolio):
+    frame, y, probability = portfolio
+    flows = bv.loan_cash_flows(frame, business)
+    approved = probability < 0.3
+
+    errors = bv.error_costs(flows, y, approved).set_index("Meaning")
+    pnl = bv.portfolio_pnl(flows, y, approved, probability)
+
+    assert errors["Applications"].sum() == len(frame)
+    assert errors.loc["Loss suffered", "Applications"] == (approved & (y == 1)).sum()
+    # The two approved cells add up to the policy's net profit.
+    assert errors.loc[["Profit earned", "Loss suffered"], "Amount"].sum() == pytest.approx(
+        pnl["Net profit"]
+    )
+    assert errors.loc["Profit forgone", "Amount"] == pytest.approx(-pnl["Profit forgone"])
+    assert errors["Observable in production"].tolist() == [True, True, False, False]
+
+
+def test_costly_errors_lists_approved_defaulters_by_loss(business, portfolio):
+    frame, y, probability = portfolio
+    flows = bv.loan_cash_flows(frame, business)
+    approved = probability < 0.3
+
+    costly = bv.costly_errors(flows, y, probability, approved)
+
+    assert len(costly) == (approved & (y == 1)).sum()
+    assert costly["net_loss"].is_monotonic_decreasing
+    assert (costly["default_probability"] < 0.3).all()

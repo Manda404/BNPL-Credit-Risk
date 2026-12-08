@@ -102,7 +102,7 @@ Run notebooks **00 → 06** for the guided model-development workflow. Complete 
 
 Generated model artifacts are ignored by Git. A fresh clone needs a locally published model, or a trusted artifact bundle copied into `artifacts/models/`; cloning the repository alone does not provide a runnable model.
 
-Already have an approved model? Go directly to [Run the API](#run-the-api) or open [notebook 07](notebooks/07_batch_inference.ipynb) for the detailed batch export.
+Already have an approved model? Go directly to [Run the API](#run-the-api) or open [notebook 08](notebooks/08_batch_inference.ipynb) for the detailed batch export.
 
 ## Notebook workflow
 
@@ -117,11 +117,11 @@ The notebooks call reusable Python classes from `src/bnpl_credit_risk/`. Model l
 | [04 — Statistical feature selection](notebooks/04_statistical_feature_selection.ipynb) | Screen development features for association with default, temporal stability, and redundancy | Statistical shortlist and review flags |
 | [05 — Model training](notebooks/05_model_training.ipynb) | Compare XGBoost, LightGBM and CatBoost | Saved benchmark and tracked runs |
 | [06 — Model evaluation](notebooks/06_model_evaluation.ipynb) | Evaluate the selected model, choose a threshold and publish | Approved inference artifact |
-| [07 — Batch inference](notebooks/07_batch_inference.ipynb) | Score the labeled test partition | `data/output/submission.csv` with 11 columns |
-| [08 — Real-time inference](notebooks/08_realtime_inference.ipynb) | Check the environment, launch the API and test HTTP requests | Two accepted requests, two validation errors and API/batch parity checks |
-| [09 — Business value](notebooks/09_business_value.ipynb) | Turn the frozen policy's test decisions into a P&L: profit by strategy, losses avoided, bootstrap risk, sensitivity to `configs/business.yaml` and yearly model ROI | Profit, risk and ROI analysis |
+| [07 — Business value](notebooks/07_business_value.ipynb) | Replay a lending campaign on the test period: decide with probabilities only, compare the forecast P&L with real outcomes, then simulate other policies, risk and yearly model ROI | Profit, risk and ROI analysis |
+| [08 — Batch inference](notebooks/08_batch_inference.ipynb) | Score the labeled test partition | `data/output/submission.csv` with 11 columns |
+| [09 — Real-time inference](notebooks/09_realtime_inference.ipynb) | Check the environment, launch the API and test HTTP requests | Two accepted requests, two validation errors and API/batch parity checks |
 
-Notebook 08 starts a local server with `poetry run bnpl-api`, supplies a temporary API key and includes a shutdown cell. Run it step by step; stop any existing server on port 8000 before launching another one.
+Notebook 09 starts a local server with `poetry run bnpl-api`, supplies a temporary API key and includes a shutdown cell. Run it step by step; stop any existing server on port 8000 before launching another one.
 
 ## Architecture
 
@@ -257,7 +257,7 @@ Provide your own input file at that path. Required input fields follow the confi
 
 ### Export the labeled test partition
 
-Run **notebook 07** to create `data/output/submission.csv`. It uses the test dataset, keeps the observed target out of the model input and joins labels back by `user_id` after scoring.
+Run **notebook 08** to create `data/output/submission.csv`. It uses the test dataset, keeps the observed target out of the model input and joins labels back by `user_id` after scoring.
 
 | Column | Meaning |
 |---|---|
@@ -320,7 +320,7 @@ poetry run python -m pytest tests/integration/test_realtime_api.py \
 
 poetry run python -m ruff check src/bnpl_credit_risk/api \
   tests/integration/test_realtime_api.py tests/integration/test_submission_export.py \
-  notebooks/08_realtime_inference.ipynb
+  notebooks/09_realtime_inference.ipynb
 poetry run python -m mypy src/bnpl_credit_risk/api --follow-imports=silent
 poetry check --lock
 ```

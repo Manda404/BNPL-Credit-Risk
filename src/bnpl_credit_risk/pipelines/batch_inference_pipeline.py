@@ -1,4 +1,4 @@
-"""Class-based orchestration for configured batch inference and notebook 07."""
+"""Class-based orchestration for configured batch inference and notebook 08."""
 
 from __future__ import annotations
 

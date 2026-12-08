@@ -1,4 +1,4 @@
-"""Figures for the money view of the credit decisions (notebook 09)."""
+"""Figures for the money view of the credit decisions (notebook 07)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
+from matplotlib.patches import Rectangle
 from matplotlib.ticker import FuncFormatter, PercentFormatter
 
 from bnpl_credit_risk.visualization.eda import COLORS
@@ -28,8 +29,10 @@ def _money(currency: str) -> FuncFormatter:
         size = abs(value)
         if size >= 1e6:
             return f"{currency}{value / 1e6:,.1f}M"
-        if size >= 1e3:
+        if size >= 1e4:
             return f"{currency}{value / 1e3:,.0f}k"
+        if size >= 1e3:
+            return f"{currency}{value / 1e3:,.1f}k"
         return f"{currency}{value:,.0f}"
 
     return FuncFormatter(format_value)
@@ -210,6 +213,137 @@ class BusinessValueVisualizer:
             ax.legend(frameon=False)
             ax.grid(axis="y", alpha=0.2)
         fig.suptitle("Campaign forecast against outcomes, approved loans only")
+        fig.tight_layout()
+        plt.close(fig)
+        return fig
+
+    def money_confusion_matrix(self, errors: pd.DataFrame, *, replay: bool) -> Figure:
+        """Decision × outcome, with the number of loans and the money of each cell.
+
+        With replay=False the rejected row is hidden, as it would be in production.
+        """
+        fig, ax = plt.subplots(figsize=(self._size[0] * 0.55, self._size[1] * 0.8))
+        rows, columns = ["Approved", "Rejected"], ["Repaid", "Defaulted"]
+        money = _money(self._currency)
+        for _, cell in errors.iterrows():
+            x, y = columns.index(cell["Outcome"]), rows.index(cell["Decision"])
+            hidden = not replay and not cell["Observable in production"]
+            color = "#EEF0F3" if hidden else GAIN if cell["Result"] == "Correct" else LOSS
+            ax.add_patch(Rectangle((x, y), 1, 1, color=color, alpha=1 if hidden else 0.25))
+            text = (
+                "Unknown in production:\nrejected customers\nnever get the loan"
+                if hidden
+                else f"{cell['Meaning']}\n{cell['Applications']} loans\n{money(cell['Amount'])}"
+            )
+            ax.text(
+                x + 0.5,
+                y + 0.5,
+                text,
+                ha="center",
+                va="center",
+                fontsize=11,
+                color=NEUTRAL if hidden else "#2C2C2A",
+                fontweight="normal" if hidden else "bold",
+            )
+        ax.set_xlim(0, 2)
+        ax.set_ylim(2, 0)
+        ax.set_xticks([0.5, 1.5], labels=[f"Customer {name.lower()}" for name in columns])
+        ax.set_yticks([0.5, 1.5], labels=[f"Model: {name.lower()}" for name in rows])
+        ax.tick_params(length=0)
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+        ax.set_title(
+            "Model decisions against real outcomes"
+            + ("" if replay else " (production view)")
+            + "\ngreen: correct decision, red: model error"
+        )
+        fig.tight_layout()
+        plt.close(fig)
+        return fig
+
+    def costly_errors(self, errors: pd.DataFrame, label_column: str) -> Figure:
+        """Each approved loan that defaulted: its net loss and how close it was to the threshold."""
+        fig, axes = plt.subplots(1, 2, figsize=self._size)
+        ordered = errors.iloc[::-1]
+        money = _money(self._currency)
+        labels = [
+            f"{label} · {installments}x · {money(amount)}"
+            for label, installments, amount in zip(
+                ordered[label_column], ordered["installments"], ordered["amount"], strict=True
+            )
+        ]
+        ax = axes[0]
+        ax.barh(labels, ordered["net_loss"], color=LOSS, alpha=0.85)
+        ax.xaxis.set_major_formatter(_money(self._currency))
+        ax.set(
+            title=f"{len(errors)} approved loans that defaulted: "
+            f"{_money(self._currency)(errors['net_loss'].sum())} lost",
+            xlabel="Net loss of the loan",
+        )
+        ax.tick_params(axis="y", labelsize=8)
+        ax.grid(axis="x", alpha=0.2)
+
+        ax = axes[1]
+        ax.scatter(
+            errors["default_probability"],
+            errors["break_even_pd"],
+            s=40 + 160 * errors["net_loss"] / max(errors["net_loss"].max(), 1),
+            color=LOSS,
+            alpha=0.7,
+            edgecolor="white",
+        )
+        limit = max(errors["break_even_pd"].max(), errors["default_probability"].max()) * 1.15
+        ax.plot([0, limit], [0, limit], "--", color=NEUTRAL, label="Probability = break-even PD")
+        ax.set(
+            xlim=(0, limit),
+            ylim=(0, limit),
+            title="Were they borderline? (size = loss)",
+            xlabel="Predicted probability of default",
+            ylabel="Break-even PD of the loan",
+        )
+        ax.xaxis.set_major_formatter(PercentFormatter(1))
+        ax.yaxis.set_major_formatter(PercentFormatter(1))
+        ax.legend(frameon=False)
+        ax.grid(alpha=0.2)
+        fig.tight_layout()
+        plt.close(fig)
+        return fig
+
+    def error_costs_by_threshold(
+        self, curve: pd.DataFrame, thresholds: Mapping[str, float]
+    ) -> Figure:
+        """Cost of each kind of error as the approval threshold moves."""
+        fig, ax = plt.subplots(figsize=self._size)
+        ax.plot(
+            curve.index,
+            curve["Credit losses"],
+            color=LOSS,
+            label="Credit losses (approved defaulters)",
+        )
+        ax.plot(
+            curve.index,
+            curve["Profit forgone"],
+            color=COLORS["accent"],
+            label="Profit forgone (rejected good customers)",
+        )
+        ax.plot(
+            curve.index,
+            curve["Credit losses"] + curve["Profit forgone"],
+            color="#2C2C2A",
+            linewidth=2,
+            label="Total cost of errors",
+        )
+        for (name, threshold), color in zip(thresholds.items(), STRATEGY_COLORS[2:], strict=False):
+            ax.axvline(threshold, color=color, linestyle="--", linewidth=1.2, label=name)
+        ax.yaxis.set_major_formatter(_money(self._currency))
+        ax.set(
+            title="Test: the two kinds of error cost money in opposite directions",
+            xlabel="Approve when P(default) < threshold",
+            ylabel="Amount",
+            xlim=(0, 0.8),
+        )
+        ax.legend(frameon=False, fontsize=8)
+        ax.grid(alpha=0.2)
         fig.tight_layout()
         plt.close(fig)
         return fig
