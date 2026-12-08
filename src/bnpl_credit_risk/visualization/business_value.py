@@ -7,12 +7,19 @@ from collections.abc import Mapping
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.ticker import FuncFormatter, PercentFormatter
 
 from bnpl_credit_risk.visualization.eda import COLORS
 
 GAIN, LOSS, NEUTRAL = COLORS["paid"], COLORS["default"], "#888780"
+WATERFALL_STEPS = [
+    ("Revenue", 1),
+    ("Funding cost", -1),
+    ("Operating cost", -1),
+    ("Credit losses", -1),
+]
 STRATEGY_COLORS = (NEUTRAL, "#B4B2A9", COLORS["main"], COLORS["accent"], COLORS["paid"], "#2C2C2A")
 
 
@@ -106,49 +113,115 @@ class BusinessValueVisualizer:
         plt.close(fig)
         return fig
 
+    def _waterfall(self, ax: Axes, row: Mapping[str, float] | pd.Series, title: str) -> None:
+        """Revenue minus each cost, down to net profit."""
+        level = 0.0
+        for position, (label, sign) in enumerate(WATERFALL_STEPS):
+            value = sign * float(row[label])
+            ax.bar(position, value, bottom=level, color=GAIN if value >= 0 else LOSS, alpha=0.85)
+            level += value
+        net = float(row["Net profit"])
+        ax.bar(len(WATERFALL_STEPS), net, color=GAIN if net >= 0 else LOSS, edgecolor="#2C2C2A")
+        ax.text(
+            len(WATERFALL_STEPS),
+            net,
+            _money(self._currency)(net),
+            ha="center",
+            va="bottom" if net >= 0 else "top",
+            fontweight="bold",
+        )
+        ax.axhline(0, color=NEUTRAL, linewidth=1)
+        ax.set_xticks(
+            range(len(WATERFALL_STEPS) + 1),
+            labels=["Revenue", "Funding", "Operations", "Credit\nlosses", "Net"],
+            fontsize=8,
+        )
+        ax.set_title(title, fontsize=10)
+        ax.yaxis.set_major_formatter(_money(self._currency))
+        ax.grid(axis="y", alpha=0.2)
+
+    def campaign_overview(
+        self,
+        probability: np.ndarray,
+        approved: np.ndarray,
+        forecast: Mapping[str, float],
+        policy: str,
+    ) -> Figure:
+        """Campaign day: who is approved, and the P&L expected from probabilities alone."""
+        fig, axes = plt.subplots(1, 2, figsize=self._size)
+        ax = axes[0]
+        bins = np.linspace(0, 1, 41)
+        taken = np.asarray(approved).astype(bool)
+        probability = np.asarray(probability)
+        # Stacked: the per-loan break-even PD makes both groups meet around 0.1.
+        ax.hist(
+            [probability[taken], probability[~taken]],
+            bins=bins,
+            stacked=True,
+            color=[GAIN, LOSS],
+            alpha=0.85,
+            label=["Approved", "Rejected"],
+        )
+        ax.set(
+            title=f"{policy}: {forecast['Approval rate']:.0%} of applications approved",
+            xlabel="Predicted probability of default",
+            ylabel="Applications",
+        )
+        ax.legend(frameon=False)
+        ax.grid(axis="y", alpha=0.2)
+        self._waterfall(axes[1], forecast, "Expected P&L of the approved loans (no target yet)")
+        fig.tight_layout()
+        plt.close(fig)
+        return fig
+
+    def forecast_vs_realized(self, by_group: pd.DataFrame) -> Figure:
+        """Forecast and realized net profit per group, with expected and observed defaults."""
+        fig, axes = plt.subplots(1, 2, figsize=self._size)
+        positions = np.arange(len(by_group))
+        labels = [str(label) for label in by_group.index]
+        for ax, (forecast, realized, title, formatter) in zip(
+            axes,
+            (
+                (
+                    "Forecast net profit",
+                    "Realized net profit",
+                    "Net profit",
+                    _money(self._currency),
+                ),
+                ("Expected defaults", "Observed defaults", "Defaults among approved", None),
+            ),
+            strict=True,
+        ):
+            ax.bar(
+                positions - 0.2, by_group[forecast], width=0.4, color="#B4B2A9", label="Forecast"
+            )
+            ax.bar(
+                positions + 0.2,
+                by_group[realized],
+                width=0.4,
+                color=COLORS["main"],
+                label="Realized",
+            )
+            ax.axhline(0, color=NEUTRAL, linewidth=1)
+            ax.set_xticks(positions, labels=labels, rotation=30, ha="right")
+            ax.set(title=title, xlabel=by_group.index.name)
+            if formatter is not None:
+                ax.yaxis.set_major_formatter(formatter)
+            ax.legend(frameon=False)
+            ax.grid(axis="y", alpha=0.2)
+        fig.suptitle("Campaign forecast against outcomes, approved loans only")
+        fig.tight_layout()
+        plt.close(fig)
+        return fig
+
     def pnl_waterfalls(self, strategy_table: pd.DataFrame, strategies: list[str]) -> Figure:
         """Revenue minus each cost, down to net profit, for each strategy."""
-        steps = [
-            ("Revenue", 1),
-            ("Funding cost", -1),
-            ("Operating cost", -1),
-            ("Credit losses", -1),
-        ]
         # Own y-axis per strategy: a loss-making baseline would flatten the others.
         fig, axes = plt.subplots(1, len(strategies), figsize=(self._size[0], self._size[1] * 0.9))
         for ax, name in zip(np.atleast_1d(axes), strategies, strict=True):
-            row = strategy_table.loc[name]
-            level = 0.0
-            for position, (label, sign) in enumerate(steps):
-                value = sign * float(row[label])
-                ax.bar(
-                    position,
-                    value,
-                    bottom=level,
-                    color=GAIN if value >= 0 else LOSS,
-                    alpha=0.85,
-                )
-                level += value
-            net = float(row["Net profit"])
-            ax.bar(len(steps), net, color=GAIN if net >= 0 else LOSS, edgecolor="#2C2C2A")
-            ax.text(
-                len(steps),
-                net,
-                _money(self._currency)(net),
-                ha="center",
-                va="bottom" if net >= 0 else "top",
-                fontweight="bold",
-            )
-            ax.axhline(0, color=NEUTRAL, linewidth=1)
-            ax.set_xticks(
-                range(len(steps) + 1),
-                labels=["Revenue", "Funding", "Operations", "Credit\nlosses", "Net"],
-                fontsize=8,
-            )
-            ax.set_title(f"{name}\napproval {row['Approval rate']:.0%}", fontsize=10)
-            ax.yaxis.set_major_formatter(_money(self._currency))
-            ax.grid(axis="y", alpha=0.2)
-        fig.suptitle("Test P&L by strategy")
+            row = strategy_table.T[name]
+            self._waterfall(ax, row, f"{name}\napproval {row['Approval rate']:.0%}")
+        fig.suptitle("Simulated test P&L by strategy")
         fig.tight_layout()
         plt.close(fig)
         return fig

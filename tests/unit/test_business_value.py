@@ -140,3 +140,56 @@ def test_bootstrap_and_sensitivity_shapes(business, portfolio):
 
 def test_project_config_loads_business_assumptions(project_config):
     assert 0 < project_config.business.loss_given_default <= 1
+
+
+def test_campaign_forecast_needs_no_target_and_matches_expected_profit(business, portfolio):
+    frame, _, probability = portfolio
+    flows = bv.loan_cash_flows(frame, business)
+    approved = probability < flows["break_even_pd"].to_numpy()
+
+    forecast = bv.campaign_forecast(flows, probability, approved)
+
+    assert forecast["Approved"] == approved.sum()
+    assert forecast["Defaults"] == pytest.approx(probability[approved].sum())
+    assert forecast["Net profit"] == pytest.approx(
+        forecast["Revenue"]
+        - forecast["Funding cost"]
+        - forecast["Operating cost"]
+        - forecast["Credit losses"]
+    )
+    # Approving only loans with positive expected profit gives a positive forecast.
+    assert forecast["Net profit"] > 0
+
+
+def test_forecast_vs_realized_uses_approved_loans_only(business, portfolio):
+    frame, y, probability = portfolio
+    flows = bv.loan_cash_flows(frame, business)
+    approved = probability < 0.3
+
+    table = bv.forecast_vs_realized(flows, y, probability, approved)
+    by_plan = bv.forecast_vs_realized_by_group(
+        flows, y, probability, approved, frame["bnpl_installments"].rename("Installments")
+    )
+
+    assert table.loc["Defaults", "Realized"] == y[approved].sum()
+    assert table.loc["Net profit", "Realized"] == pytest.approx(
+        bv.realized_profit(flows, y)[approved].sum()
+    )
+    assert by_plan["Approved"].sum() == approved.sum()
+    assert by_plan["Realized net profit"].sum() == pytest.approx(
+        table.loc["Net profit", "Realized"]
+    )
+
+
+def test_control_group_with_every_rejection_recovers_the_true_value(business, portfolio):
+    frame, y, probability = portfolio
+    flows = bv.loan_cash_flows(frame, business)
+    approved = probability < 0.3
+
+    full = bv.control_group_estimate(flows, y, approved, share=1.0)
+    sample = bv.control_group_estimate(flows, y, approved, share=0.1)
+
+    assert np.allclose(full["Estimated from control group"], full["True value (replay only)"])
+    assert sample.index.name.startswith(f"{round(0.1 * (~approved).sum())} control loans")
+    with pytest.raises(ValueError):
+        bv.control_group_estimate(flows, y, approved, share=0.0)

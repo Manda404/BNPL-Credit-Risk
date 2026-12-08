@@ -21,8 +21,17 @@ when the expected profit is positive:
     (1 - PD) * profit_if_repaid + PD * profit_if_default > 0
     <=>  PD < break_even_pd = profit_if_repaid / (profit_if_repaid - profit_if_default)
 
-Thresholds are always chosen on development (out-of-fold) predictions; the
-test set only reports what the frozen policy would have earned.
+The analysis follows the life of a campaign:
+
+1. Campaign (no target yet): the model scores applications, the policy
+   approves or rejects them, and the lender forecasts its P&L from the
+   probabilities alone (`campaign_forecast`).
+2. Outcomes (targets arrive): realized P&L of the approved loans against that
+   forecast (`forecast_vs_realized`). Only approved loans have an outcome.
+3. Simulation (historical labels for everyone): what other policies would have
+   earned, which in production needs a control group (`control_group_estimate`).
+
+Thresholds are always chosen on development (out-of-fold) predictions.
 """
 
 from __future__ import annotations
@@ -111,6 +120,154 @@ def portfolio_pnl(
             flows["profit_if_repaid"][rejected & ~defaulted].clip(lower=0).sum()
         ),
     }
+
+
+# --------------------------------------------------------------------------- #
+# Phase 1 — campaign: probabilities only, no target
+# --------------------------------------------------------------------------- #
+def expected_profit(flows: pd.DataFrame, probability: np.ndarray) -> np.ndarray:
+    """(1 - PD) * profit_if_repaid + PD * profit_if_default, per application."""
+    probability = np.asarray(probability)
+    return (1 - probability) * flows["profit_if_repaid"].to_numpy() + probability * flows[
+        "profit_if_default"
+    ].to_numpy()
+
+
+def campaign_forecast(
+    flows: pd.DataFrame, probability: np.ndarray, approved: np.ndarray
+) -> dict[str, float]:
+    """P&L the lender expects on the day of the campaign, before any outcome is known."""
+    probability = np.asarray(probability)
+    taken = np.asarray(approved).astype(bool)
+    n_approved = int(taken.sum())
+    revenue = flows["merchant_fee"] + (1 - probability) * flows["interest"]
+    expected_losses = probability * flows["credit_loss"]
+    net = float(expected_profit(flows, probability)[taken].sum())
+    return {
+        "Applications": len(taken),
+        "Approved": n_approved,
+        "Approval rate": n_approved / len(taken) if len(taken) else 0.0,
+        "Approved volume": float(flows["amount"][taken].sum()),
+        "Defaults": float(probability[taken].sum()),
+        "Revenue": float(revenue[taken].sum()),
+        "Funding cost": float(flows["funding_cost"][taken].sum()),
+        "Operating cost": float(flows["operating_cost"][taken].sum()),
+        "Credit losses": float(expected_losses[taken].sum()),
+        "Net profit": net,
+    }
+
+
+# --------------------------------------------------------------------------- #
+# Phase 2 — outcomes: realized P&L of approved loans against the forecast
+# --------------------------------------------------------------------------- #
+FORECAST_ITEMS = ["Defaults", "Revenue", "Credit losses", "Net profit"]
+
+
+def forecast_vs_realized(
+    flows: pd.DataFrame, y: np.ndarray, probability: np.ndarray, approved: np.ndarray
+) -> pd.DataFrame:
+    """Forecast of the campaign day next to what the approved loans actually produced."""
+    taken = np.asarray(approved).astype(bool)
+    defaulted = np.asarray(y).astype(int) == 1
+    forecast = campaign_forecast(flows, probability, taken)
+    realized_revenue = flows["merchant_fee"] + np.where(defaulted, 0.0, flows["interest"])
+    realized = {
+        "Defaults": float((defaulted & taken).sum()),
+        "Revenue": float(realized_revenue[taken].sum()),
+        "Credit losses": float(flows["credit_loss"][taken & defaulted].sum()),
+        "Net profit": float(realized_profit(flows, y)[taken].sum()),
+    }
+    table = pd.DataFrame(
+        {
+            "Forecast": [forecast[item] for item in FORECAST_ITEMS],
+            "Realized": [realized[item] for item in FORECAST_ITEMS],
+        },
+        index=FORECAST_ITEMS,
+    )
+    table["Gap"] = table["Realized"] - table["Forecast"]
+    table["Realized / forecast"] = table["Realized"] / table["Forecast"].replace(0, np.nan)
+    logger.bind(pipeline="evaluation.business_value").info(
+        "Campaign outcome approved={} forecast_net={:,.0f} realized_net={:,.0f} "
+        "forecast_defaults={:.1f} realized_defaults={:.0f}",
+        int(taken.sum()),
+        table.loc["Net profit", "Forecast"],
+        table.loc["Net profit", "Realized"],
+        table.loc["Defaults", "Forecast"],
+        table.loc["Defaults", "Realized"],
+    )
+    return table
+
+
+def forecast_vs_realized_by_group(
+    flows: pd.DataFrame,
+    y: np.ndarray,
+    probability: np.ndarray,
+    approved: np.ndarray,
+    groups: pd.Series,
+) -> pd.DataFrame:
+    """Same comparison per group of approved loans, e.g. per week or per plan length."""
+    taken = np.asarray(approved).astype(bool)
+    frame = pd.DataFrame(
+        {
+            "group": np.asarray(groups)[taken],
+            "Expected defaults": np.asarray(probability)[taken],
+            "Observed defaults": np.asarray(y).astype(int)[taken],
+            "Forecast net profit": expected_profit(flows, probability)[taken],
+            "Realized net profit": realized_profit(flows, y)[taken],
+        }
+    )
+    table = frame.groupby("group").sum()
+    table.insert(0, "Approved", frame.groupby("group").size())
+    table.index.name = groups.name
+    return table
+
+
+# --------------------------------------------------------------------------- #
+# Phase 3 — simulation: needs the outcome of rejected applications too
+# --------------------------------------------------------------------------- #
+def control_group_estimate(
+    flows: pd.DataFrame,
+    y: np.ndarray,
+    approved: np.ndarray,
+    share: float,
+    seed: int = 42,
+) -> pd.DataFrame:
+    """Estimate the value of refusals as a lender would: approve a random share of them anyway.
+
+    The control loans are a random sample of the rejected applications, so their
+    average loss and profit, scaled to every rejection, estimate what refusing
+    saved and gave up. The last column is the true value, which only a
+    historical replay with labels for everyone can show.
+    """
+    if not 0 < share <= 1:
+        raise ValueError("share must be in (0, 1]")
+    taken = np.asarray(approved).astype(bool)
+    defaulted = np.asarray(y).astype(int) == 1
+    rejected = np.flatnonzero(~taken)
+    rng = np.random.default_rng(seed)
+    size = max(1, round(share * len(rejected))) if len(rejected) else 0
+    control = rng.choice(rejected, size=size, replace=False)
+    scale = len(rejected) / size if size else 0.0
+
+    loss = np.where(defaulted, flows["credit_loss"], 0.0)
+    forgone = np.where(defaulted, 0.0, flows["profit_if_repaid"].clip(lower=0))
+    control_profit = realized_profit(flows, y)[control].sum()
+    return pd.DataFrame(
+        {
+            "Estimated from control group": [
+                loss[control].sum() * scale,
+                forgone[control].sum() * scale,
+                -control_profit * scale,
+            ],
+            "True value (replay only)": [
+                loss[rejected].sum(),
+                forgone[rejected].sum(),
+                -realized_profit(flows, y)[rejected].sum(),
+            ],
+            "Cost of the control group": [np.nan, np.nan, -control_profit],
+        },
+        index=["Losses avoided", "Profit forgone", "Net value of refusals"],
+    ).rename_axis(f"{size} control loans out of {len(rejected)} rejections")
 
 
 APPROVE_ALL = "Approve all (no model)"
