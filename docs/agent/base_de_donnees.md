@@ -49,7 +49,7 @@ Elles sont regroupées en 7 domaines, avec les mêmes couleurs que l'image.
 | Référentiels | `country` | un pays | `code` (ISO, ex. `DE`) | 6 |
 | | `product_category` | une catégorie de produit | `code` (ex. `Electronics`) | 5 |
 | | `employment_type` | un type d'emploi | `code` (ex. `Salaried`) | 4 |
-| | `merchant` | un marchand fictif | `merchant_id` | ~30 |
+| | `merchant` | un marchand fictif | `merchant_id` | 31 (30 + 1 ligne canari) |
 | Client | `customer` | un client (identité synthétique : email, nom, téléphone…) | `customer_id` | 1 038 |
 | | `customer_profile` | le profil d'un client au moment de sa demande | `customer_id` | 1 038 |
 | Demande | `application` | une demande BNPL (achat en plusieurs fois) | `application_id` | 1 038 |

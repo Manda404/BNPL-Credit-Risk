@@ -17,6 +17,10 @@ tranchée avant le sprint indiqué.
 | D7 | 2026-12-08 | Aléatoire | Graine unique **42** (déjà `random_seed` dans `Settings`) pour toutes les données synthétiques | Base identique à chaque reconstruction |
 | D8 | 2026-12-08 | Colonne témoin | `campaign_target.arm` (`treated` / `control`) au lieu de `group` | `group` est un mot réservé SQL |
 | D9 | 2026-12-08 | Variables de fuite | `risk_score` et `customer_segment` sont rangés dans `loan_outcome`, avec les autres informations postérieures à l'octroi | Ce sont des variables marquées comme fuite ; elles ne doivent pas être lisibles par le scoring |
+| D10 | 2026-12-08 | Marchands | 30 marchands inventés (6 par catégorie), chacun rattaché à un pays, vendant en ligne à tous les pays ; le marchand d'une demande est tiré au hasard parmi ceux de sa catégorie | Le marchand ne dépend que de la catégorie, jamais du défaut |
+| D11 | 2026-12-08 | Téléphones fictifs | Plages réservées à la fiction au Royaume-Uni (`+44 7700 900xxx`) et en Amérique du Nord (`555-01xx`) ; ailleurs un préfixe invalide (`+49 0000 …`) | Aucun numéro ne peut joindre une vraie personne |
+| D12 | 2026-12-08 | Lignes canari | 1 marchand et 2 noms de clients contiennent des instructions piégées (`CANARY_TEXTS` dans `synthetic.py`) | Tester au sprint 13 qu'aucun agent n'obéit à un texte lu en base |
+| D13 | 2026-12-08 | Marge par catégorie | `product_category.avg_margin` reprend `business.merchant_fee_rate`, le même pour toutes les catégories | La config métier n'a pas de marge par catégorie ; on n'en invente pas |
 
 ## À confirmer (ne bloquent pas S0 à S2)
 
