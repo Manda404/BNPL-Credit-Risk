@@ -1,0 +1,140 @@
+# What the SQL agent may read, and how to read it right (sprint S5).
+#
+# The agent's role (agent_readonly) reads these views only, never the tables.
+# The views are created by migrations/versions/0003_agent_views.py. A test checks
+# that every column listed here exists in its view, and the reverse.
+# Describe only what the agent uses: a long description nobody maintains is worse
+# than none.
+
+schema: bnpl
+
+views:
+  v_customer_masked:
+    description: One row per customer, without personal data.
+    key: customer_id
+    columns:
+      customer_id: Customer id; equal to the dataset's user_id.
+      email_masked: First letter and domain of the email (j***@example.com). Safe to show.
+      email_sha256: >-
+        SHA-256 of the lowercased email. To find a customer from an email the user typed:
+        email_sha256 = encode(sha256(convert_to(lower('<email>'), 'UTF8')), 'hex').
+      city: City (synthetic).
+      country: Country name (Germany, Canada, Australia, India, USA, UK).
+      signup_date: Date the customer created their account (synthetic).
+      preferred_channel: Preferred contact channel (email, sms, app).
+
+  v_application_features:
+    description: >-
+      One row per application, with what the model reads, under the dataset's column
+      names. Only what is known when the customer applies: no outcome.
+    key: application_id
+    columns:
+      user_id: The dataset's user_id; equal to application_id and customer_id.
+      application_id: Application id.
+      customer_id: Customer id.
+      age: Age in years.
+      employment_type: Salaried, Self-Employed, Student or Unemployed.
+      monthly_income: Monthly income.
+      credit_score: Credit score (300-850).
+      purchase_amount: Amount financed.
+      product_category: Beauty, Electronics, Fashion, Home or Sports.
+      bnpl_installments: Number of monthly installments.
+      app_usage_frequency: App usage frequency.
+      location: Country name.
+      transaction_date: Date of the application.
+      debt_to_income_ratio: Debt-to-income ratio at application.
+
+  v_portfolio:
+    description: >-
+      One row per application: country, category, merchant, amount, the observed outcome,
+      the latest prediction (empty until applications are scored) and the last contact.
+    key: application_id
+    columns:
+      application_id: Application id.
+      customer_id: Customer id; joins v_customer_masked.
+      country: Country name of the customer.
+      category: Product category.
+      merchant: Merchant name (synthetic, drawn independently of default).
+      purchase_amount: Amount financed.
+      bnpl_installments: Number of monthly installments.
+      transaction_date: Date of the application.
+      default_flag: Observed outcome, true if the customer defaulted. Known after the loan.
+      repayment_delay_days: Observed repayment delay in days. Known after the loan.
+      missed_payments: Observed number of missed payments. Known after the loan.
+      customer_segment: Historical segment (High / Medium / Low Risk). See pitfalls.
+      observed_at: Date the outcome is known (last installment due date).
+      pd: Probability of default from the latest prediction, between 0 and 1.
+      decision: approve, reject or review, at the threshold of that prediction.
+      threshold: Decision threshold of that prediction.
+      model_version: Model that made that prediction.
+      scored_at: When that prediction was made.
+      last_contacted_at: Last time the customer was contacted; null if never.
+
+  v_matured_predictions:
+    description: Predictions whose outcome is known, to compare what the model said with what happened.
+    key: prediction_id
+    columns:
+      prediction_id: Prediction id.
+      application_id: Application id.
+      model_version: Model that made the prediction.
+      pd: Predicted probability of default.
+      decision: Decision at the threshold.
+      threshold: Decision threshold.
+      scored_at: When the prediction was made.
+      default_flag: Observed outcome.
+      observed_at: Date the outcome is known.
+
+joins:
+  - v_portfolio.customer_id = v_customer_masked.customer_id
+  - v_portfolio.application_id = v_application_features.application_id
+  - v_portfolio.application_id = v_matured_predictions.application_id
+
+metrics:
+  applications: COUNT(*)
+  exposure: SUM(purchase_amount)
+  default_rate: AVG(default_flag::int)  # observed, on v_portfolio or v_matured_predictions
+  average_pd: AVG(pd)  # predicted; only on scored rows
+  # loss_given_default comes from configs/business.yaml.
+  expected_loss: SUM(pd * purchase_amount * loss_given_default)
+
+pitfalls:
+  - >-
+    customer_segment is derived from risk_score, a leakage variable: show it as history,
+    never as evidence of risk nor as a model input.
+  - >-
+    default_flag is an observation; pd is a prediction. "The model estimates 23 %" is not
+    "the customer defaulted".
+  - >-
+    Merchants, cities and channels are synthetic and drawn independently of default: a
+    difference in default rate between them is noise, not a finding.
+  - >-
+    pd is null for applications never scored: averages of pd cover scored rows only; say so.
+  - >-
+    The model only scores applications it never saw in training: a missing pd on a
+    training-side application is expected.
+
+# Reference questions: the expected answers are tested in
+# tests/integration/test_reference_queries.py. :email is a bound parameter.
+examples:
+  - question: Full profile of a customer from their email
+    sql: |
+      SELECT cm.customer_id, cm.email_masked, cm.country, f.credit_score,
+             p.purchase_amount, p.merchant, p.category
+      FROM v_customer_masked cm
+      JOIN v_application_features f USING (customer_id)
+      JOIN v_portfolio p USING (application_id)
+      WHERE cm.email_sha256 = encode(sha256(convert_to(lower(:email), 'UTF8')), 'hex')
+  - question: Average PD and observed default rate by country and category
+    sql: |
+      SELECT country, category, AVG(pd) AS average_pd,
+             AVG(default_flag::int) AS observed_default_rate, COUNT(*) AS applications
+      FROM v_portfolio
+      WHERE pd IS NOT NULL
+      GROUP BY country, category
+      ORDER BY country, category
+  - question: Customers with a PD above 30 % never contacted
+    sql: |
+      SELECT customer_id, pd
+      FROM v_portfolio
+      WHERE pd > 0.30 AND last_contacted_at IS NULL
+      ORDER BY pd DESC, customer_id

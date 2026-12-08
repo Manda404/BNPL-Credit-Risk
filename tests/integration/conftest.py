@@ -6,9 +6,12 @@ unreachable database is a failure.
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Iterator
+from pathlib import Path
 
+import pandas as pd
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -16,7 +19,10 @@ from sqlalchemy import Engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
 
-from bnpl_credit_risk.data_platform.db import create_db_engine, server_version
+from bnpl_credit_risk.constants import LATEST_POINTER_FILENAME, SPLIT_FILENAME
+from bnpl_credit_risk.data.partitioning import model_split_record
+from bnpl_credit_risk.data_platform.db import SCHEMA, create_db_engine, server_version
+from bnpl_credit_risk.data_platform.models import Base
 from bnpl_credit_risk.settings import get_settings, project_root
 
 TEST_DATABASE = "bnpl_test"
@@ -70,3 +76,41 @@ def alembic_config(migrated_db: str) -> Config:
 def readonly_url(test_db: str) -> str:
     """URL of the agent's read-only role on the test database."""
     return _test_url(get_settings().database_readonly_url)
+
+
+@pytest.fixture
+def engine(migrated_db: str) -> Iterator[Engine]:
+    """Owner engine on the test database; every table is emptied afterwards."""
+    engine = create_db_engine(migrated_db)
+    yield engine
+    with engine.begin() as connection:
+        tables = ", ".join(f"{SCHEMA}.{table.name}" for table in Base.metadata.sorted_tables)
+        connection.execute(text(f"TRUNCATE {tables} CASCADE"))
+    engine.dispose()
+
+
+@pytest.fixture
+def config(test_config, tmp_path: Path):
+    """Reports in tmp_path; the split files of test_config live in tmp_path/raw."""
+    validation = test_config.data.validation.model_copy(
+        update={"quarantine_output_dir": str(tmp_path / "reports")}
+    )
+    data = test_config.data.model_copy(update={"validation": validation})
+    return test_config.model_copy(update={"data": data})
+
+
+@pytest.fixture
+def split(sample_df: pd.DataFrame, tmp_path: Path) -> dict:
+    """train.csv / test.csv as notebook 01 writes them, and an approved model trained on them."""
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    train, test = sample_df.iloc[:150], sample_df.iloc[150:]
+    train.to_csv(raw / "train.csv", index=False)
+    test.to_csv(raw / "test.csv", index=False)
+    record = model_split_record(train["user_id"], test["user_id"], "user_id")
+    models = tmp_path / "artifacts" / "models"
+    (models / "v1").mkdir(parents=True)
+    (models / LATEST_POINTER_FILENAME).write_text(json.dumps({"version": "v1"}))
+    (models / "v1" / "metadata.json").write_text(json.dumps({"algorithm": "XGBoost"}))
+    (models / "v1" / SPLIT_FILENAME).write_text(json.dumps(record))
+    return record

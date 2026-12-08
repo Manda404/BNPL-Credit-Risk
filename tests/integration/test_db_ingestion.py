@@ -3,68 +3,37 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
 from pathlib import Path
 
-import pandas as pd
 import pytest
 from sqlalchemy import Engine, text
 
-from bnpl_credit_risk.constants import LATEST_POINTER_FILENAME, SPLIT_FILENAME
 from bnpl_credit_risk.data.partitioning import model_split_record
-from bnpl_credit_risk.data_platform.db import SCHEMA, create_db_engine
+from bnpl_credit_risk.data_platform.db import SCHEMA
 from bnpl_credit_risk.data_platform.ingestion import load_database, register_split
 from bnpl_credit_risk.exceptions import DataValidationError
 
 DATA_TABLES = (
-    "country, product_category, employment_type, merchant, customer, customer_profile, "
-    "application, loan_outcome, installment_schedule, data_split, data_split_assignment, "
-    "model_version"
+    "country",
+    "product_category",
+    "employment_type",
+    "merchant",
+    "customer",
+    "customer_profile",
+    "application",
+    "loan_outcome",
+    "installment_schedule",
+    "data_split",
+    "data_split_assignment",
+    "model_version",
 )
-
-
-@pytest.fixture
-def engine(migrated_db: str) -> Iterator[Engine]:
-    engine = create_db_engine(migrated_db)
-    yield engine
-    with engine.begin() as connection:
-        tables = ", ".join(f"{SCHEMA}.{name}" for name in DATA_TABLES.split(", "))
-        connection.execute(text(f"TRUNCATE {tables} CASCADE"))
-    engine.dispose()
-
-
-@pytest.fixture
-def config(test_config, tmp_path: Path):
-    """Reports in tmp_path; the split files of test_config live in tmp_path/raw."""
-    validation = test_config.data.validation.model_copy(
-        update={"quarantine_output_dir": str(tmp_path / "reports")}
-    )
-    data = test_config.data.model_copy(update={"validation": validation})
-    return test_config.model_copy(update={"data": data})
-
-
-@pytest.fixture
-def split(sample_df: pd.DataFrame, tmp_path: Path) -> dict:
-    """train.csv / test.csv as notebook 01 writes them, and an approved model trained on them."""
-    raw = tmp_path / "raw"
-    raw.mkdir()
-    train, test = sample_df.iloc[:150], sample_df.iloc[150:]
-    train.to_csv(raw / "train.csv", index=False)
-    test.to_csv(raw / "test.csv", index=False)
-    record = model_split_record(train["user_id"], test["user_id"], "user_id")
-    models = tmp_path / "artifacts" / "models"
-    (models / "v1").mkdir(parents=True)
-    (models / LATEST_POINTER_FILENAME).write_text(json.dumps({"version": "v1"}))
-    (models / "v1" / "metadata.json").write_text(json.dumps({"algorithm": "XGBoost"}))
-    (models / "v1" / SPLIT_FILENAME).write_text(json.dumps(record))
-    return record
 
 
 def _counts(engine: Engine) -> dict[str, int]:
     with engine.connect() as connection:
         return {
             name: connection.execute(text(f"SELECT count(*) FROM {SCHEMA}.{name}")).scalar_one()
-            for name in DATA_TABLES.split(", ")
+            for name in DATA_TABLES
         }
 
 

@@ -193,38 +193,11 @@ une variable marquée comme fuite. On peut l'afficher comme information
 historique, jamais comme entrée du modèle ni comme preuve de risque.
 
 **Questions que la base doit permettre**, et qui servent de jeu de test à
-l'agent SQL :
-
-```sql
--- Profil complet d'un client à partir de son email
-SELECT c.full_name, c.email, co.name AS country, p.credit_score, a.purchase_amount,
-       m.name AS merchant, pc.label AS category
-FROM customer c
-JOIN customer_profile p  USING (customer_id)
-JOIN application a       USING (customer_id)
-JOIN merchant m          ON m.merchant_id = a.merchant_id
-JOIN product_category pc ON pc.code = a.product_category
-JOIN country co          ON co.code = c.country
-WHERE c.email = 'charlie.taylor.00010@example.com';
-
--- PD moyenne et taux de défaut observé par pays et catégorie
-SELECT co.name, pc.label, AVG(pr.pd) AS avg_pd, AVG(o.default_flag) AS observed_default_rate
-FROM application a
-JOIN prediction pr       USING (application_id)
-LEFT JOIN loan_outcome o USING (application_id)
-JOIN customer c          USING (customer_id)
-JOIN country co          ON co.code = c.country
-JOIN product_category pc ON pc.code = a.product_category
-GROUP BY co.name, pc.label;
-
--- Clients à PD élevée jamais relancés
-SELECT c.customer_id, pr.pd
-FROM prediction pr
-JOIN application a USING (application_id)
-JOIN customer c    USING (customer_id)
-WHERE pr.pd > 0.30
-  AND NOT EXISTS (SELECT 1 FROM contact_history h WHERE h.customer_id = c.customer_id);
-```
+l'agent SQL : le profil d'un client à partir de son email, la PD moyenne et le
+taux de défaut observé par pays et catégorie, les clients à PD élevée jamais
+relancés. Elles sont écrites sur les vues de l'agent dans
+[configs/semantic_layer.yaml](../../configs/semantic_layer.yaml) (`examples`), et
+leurs réponses sont vérifiées par `tests/integration/test_reference_queries.py`.
 
 ## 5. L'agent
 

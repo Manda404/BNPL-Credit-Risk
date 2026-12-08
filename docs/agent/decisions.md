@@ -25,6 +25,7 @@ tranchée avant le sprint indiqué.
 | D15 | 2026-12-08 | Stabilité des données inventées | Chaque tirage dépend seulement de (graine, `user_id`) ; email = `prenom.nom.<user_id>@example.com` | Un client garde la même identité, le même marchand et le même échéancier quel que soit le découpage |
 | D16 | 2026-12-08 | Données vues par le modèle | Le découpage écrit `split_manifest.json` (`split_id`) ; le modèle publié garde la liste exacte de ses `user_id` train / test (`split.json`) ; la base refuse toute prédiction sur une demande d'entraînement du modèle (déclencheur `prediction_unseen_only`) | La plateforme ne travaille que sur des clients que le modèle n'a jamais vus ; un réentraînement ajoute une version sans effacer l'historique |
 | D17 | 2026-12-08 | Chargement | `make db-load` lit tout le dataset, écarte les lignes invalides (avec leur raison dans `data/reports/ingestion_report.json`) et n'insère que les lignes absentes ; `loan_outcome.observed_at` = date de la dernière échéance | Relancer ne change rien ; le résultat d'un prêt n'est connu qu'à la fin de son échéancier |
+| D18 | 2026-12-08 | Accès de l'agent | `agent_readonly` lit 4 vues (`v_customer_masked`, `v_application_features`, `v_portfolio`, `v_matured_predictions`) et aucune table ; un client se retrouve par l'empreinte SHA-256 de son email ; les vues sont décrites dans `configs/semantic_layer.yaml` | Données personnelles minimales (README 5.2) ; une description testée ne dérive pas des vues |
 
 ## À confirmer (ne bloquent pas S0 à S2)
 

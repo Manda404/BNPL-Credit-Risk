@@ -35,9 +35,9 @@ mensualités. Elle pointe vers des tables qui jouent le rôle de dimensions :
 à `merchant` plutôt qu'à `application` : c'est donc plutôt un **flocon**, une
 étoile dont les dimensions sont elles-mêmes reliées.
 
-**Pour l'analyse**, au sprint 5, des **vues** présenteront les données à plat,
-façon étoile (ex. `v_portfolio` : une ligne par demande, avec pays, catégorie,
-marchand et PD déjà joints). On garde ainsi l'intégrité de la base et la
+**Pour l'analyse**, des **vues** présentent les données à plat, façon étoile
+(ex. `v_portfolio` : une ligne par demande, avec pays, catégorie, marchand et PD
+déjà joints ; voir section 6). On garde ainsi l'intégrité de la base et la
 simplicité des requêtes pour l'agent SQL, sans dupliquer les données.
 
 ## 2. Les 18 tables
@@ -111,7 +111,7 @@ enregistrer, même une question sur un client qui n'existe pas.
 | Règle | Comment la base l'impose |
 |---|---|
 | **Le scoring ne voit pas le futur** | Tout ce qui est connu après l'octroi (`default_flag`, retards, `risk_score`, `customer_segment`) est dans `loan_outcome`, séparé de `application`. Le scoring ne lit que `customer_profile` et `application`. |
-| **Données personnelles isolées** | Email, nom, téléphone et ville ne sont que dans `customer`. Le modèle n'en a pas besoin ; l'agent n'y aura accès que par une vue masquée (sprint 5). |
+| **Données personnelles isolées** | Email, nom, téléphone et ville ne sont que dans `customer`. Le modèle n'en a pas besoin ; l'agent ne les voit que par la vue masquée `v_customer_masked`. |
 | **Aucune campagne approuvée sans humain** | Contrainte `ck_campaign_approved_by_human` : statut `approved` ou `done` impossible sans `approved_by`. |
 | **Une PD est une probabilité** | Contrainte `ck_prediction_pd_probability` : `pd` entre 0 et 1. |
 | **Valeurs fermées** | Contraintes sur `decision` (`approve` / `reject` / `review`), `channel` (`email` / `sms` / `app`), `arm` (`treated` / `control`), `campaign_type`, `status`. |
@@ -156,10 +156,27 @@ le brancher sur la plateforme.
 | Rôle | Usage | Droits |
 |---|---|---|
 | `bnpl_owner` | migrations, chargement des données, services | propriétaire du schéma `bnpl` |
-| `agent_readonly` | agents (sprint 10 et suivants) | **aucun** pour l'instant ; lecture des seules vues au sprint 5 |
+| `agent_readonly` | agents (sprint 10 et suivants) | **lecture des 4 vues ci-dessous, rien d'autre** |
 
-Les tests vérifient que `agent_readonly` ne peut ni créer de table, ni lire
-`customer`, ni écrire dans `audit_log`.
+L'agent ne lit aucune table. Il lit quatre vues (migration `0003`), qui
+s'exécutent avec les droits de leur propriétaire :
+
+| Vue | Une ligne = | Contenu |
+|---|---|---|
+| `v_customer_masked` | client | email masqué (`i***@example.com`), empreinte SHA-256 de l'email pour retrouver un client, ville, pays, canal. Ni nom, ni téléphone, ni email complet. |
+| `v_application_features` | demande | ce que lit le modèle, avec les noms de colonnes du dataset ; rien de postérieur à la demande |
+| `v_portfolio` | demande | pays, catégorie, marchand, montant, résultat observé, dernière prédiction, dernier contact |
+| `v_matured_predictions` | prédiction | les prédictions dont le résultat est connu, pour comparer prévu et observé |
+
+Pour l'agent, `search_path` vaut `bnpl` : il écrit `v_portfolio`, sans préfixe.
+Chaque colonne, les jointures, les métriques (`default_rate`, `expected_loss`…),
+les pièges et les questions de référence sont décrits dans
+[configs/semantic_layer.yaml](../../configs/semantic_layer.yaml).
+
+Les tests vérifient que `agent_readonly` lit les vues et rien d'autre (ni
+`customer`, ni écriture, ni création de table), qu'aucun email, nom ou téléphone
+n'apparaît dans les vues, que `semantic_layer.yaml` décrit exactement leurs
+colonnes, et que les questions de référence donnent les réponses attendues.
 
 ## 7. Exemple : de l'email au risque
 
@@ -173,7 +190,8 @@ customer (email) ──► application ──► prediction ──► explanatio
      country          merchant ──► product_category
 ```
 
-D'autres exemples de requêtes sont dans [README.md](README.md), section 4.6.
+Les questions de référence de l'agent, écrites sur les vues, sont dans
+[configs/semantic_layer.yaml](../../configs/semantic_layer.yaml) (`examples`).
 
 ## 8. Faire évoluer la base
 
