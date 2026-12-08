@@ -178,8 +178,9 @@ D'autres exemples de requêtes sont dans [README.md](README.md), section 4.6.
 ## 8. Faire évoluer la base
 
 1. Modifier `src/bnpl_credit_risk/data_platform/models.py`.
-2. Générer la migration : `poetry run alembic revision --autogenerate -m "…"`,
-   puis la relire. Alembic ne détecte pas tout, par exemple un renommage de colonne.
+2. Générer la migration avec le numéro suivant :
+   `poetry run alembic revision --autogenerate --rev-id 0003 -m "ce qu'elle fait"`
+   (fichier `0003_ce_qu_elle_fait.py`), puis la relire. Alembic ne détecte pas tout, par exemple un renommage de colonne.
 3. Appliquer : `make db-migrate`.
 4. Si une table est ajoutée, lui donner une place dans `LAYOUT`
    (`data_platform/diagram.py`), puis `make db-diagram`. Sans cela, la

@@ -1,4 +1,4 @@
-# Service indépendant du docker-compose.yml historique consacré au batch.
+# API de scoring en temps réel ; la base de données est dans docker-compose.db.yml.
 services:
   api:
     build:

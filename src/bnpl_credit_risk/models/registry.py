@@ -35,11 +35,3 @@ def resolve_model_dir(models_dir: Path, model_version: str) -> Path:
     if not version_dir.exists():
         raise ModelNotFoundError(f"Model version '{model_version}' not found under {models_dir}")
     return version_dir
-
-
-def list_versions(models_dir: Path) -> list[str]:
-    if not models_dir.exists():
-        return []
-    return sorted(
-        p.name for p in models_dir.iterdir() if p.is_dir() and (p / "pipeline.joblib").exists()
-    )

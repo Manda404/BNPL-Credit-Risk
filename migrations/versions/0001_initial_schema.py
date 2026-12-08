@@ -1,6 +1,6 @@
 """Initial schema of the operational database (docs/agent/README.md, 4.3 and 4.6).
 
-Revision ID: fe0132f44c5d
+Revision ID: 0001
 Revises:
 Create Date: 2026-12-08 14:46:04.918029
 
@@ -13,7 +13,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision: str = "fe0132f44c5d"
+revision: str = "0001"
 down_revision: str | Sequence[str] | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None

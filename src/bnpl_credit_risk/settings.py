@@ -46,7 +46,9 @@ class Settings(BaseSettings):
     No environment file is required to use these settings.
     """
 
-    model_config = SettingsConfigDict(env_prefix="BNPL_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_prefix="BNPL_", env_file=project_root() / ".env", extra="ignore"
+    )
 
     data_raw_path: str = "data/raw/BNPL_CreditRisk_Dataset.csv"
     artifacts_dir: str = "artifacts"
@@ -70,17 +72,9 @@ def get_settings() -> Settings:
 # --------------------------------------------------------------------------- #
 # configs/base.yaml
 # --------------------------------------------------------------------------- #
-class PathsConfig(BaseModel):
-    data_interim: str
-    data_processed: str
-    data_predictions: str
-    data_reports: str
-
-
 class BaseConfig(BaseModel):
     project_name: str
     random_seed: int
-    paths: PathsConfig
 
 
 # --------------------------------------------------------------------------- #
@@ -166,7 +160,6 @@ class FeaturesConfig(BaseModel):
     leaky_raw_columns: dict[str, str]
     leakage_output: DatasetOutputConfig
     feature_output: DatasetOutputConfig
-    always_excluded_columns: list[str]
     numeric_features: list[str]
     categorical_features: list[str]
     behavioral_numeric_features: list[str]

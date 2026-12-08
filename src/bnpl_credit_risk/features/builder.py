@@ -23,20 +23,6 @@ from bnpl_credit_risk.constants import RISK_SCOPE_APPLICATION
 from bnpl_credit_risk.exceptions import FeatureEngineeringError
 from bnpl_credit_risk.settings import FeaturesConfig
 
-ENGINEERED_FEATURE_COLUMNS = (
-    "payment_stress",
-    "installment_amount",
-    "installment_burden_ratio",
-    "affordability_band",
-    "income_after_installment",
-    "credit_score_band",
-    "age_group",
-    "installment_term",
-    "transaction_month_sin",
-    "transaction_month_cos",
-    "is_high_risk",
-)
-
 
 class BNPLFeatureBuilder:
     """Deterministic feature engineering, config-driven and leakage-scope-aware."""

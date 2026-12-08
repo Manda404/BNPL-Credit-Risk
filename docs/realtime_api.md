@@ -5,7 +5,7 @@ Pour découvrir chaque classe et le parcours d’une requête, commencer par le
 
 ## Architecture et intégration
 
-Le notebook [09](../notebooks/09_realtime_inference.ipynb) teste le service ; le code
+Le notebook [09](../notebooks/machine_learning/09_realtime_inference.ipynb) teste le service ; le code
 exécuté en déploiement réside dans `src/bnpl_credit_risk/api/`.
 
 ```text
@@ -177,7 +177,7 @@ un SLA ni simuler une charge de production.
 ```bash
 poetry run python -m pytest tests/integration/test_realtime_api.py --no-cov
 poetry run python -m ruff check src/bnpl_credit_risk/api tests/integration/test_realtime_api.py
-poetry run jupyter execute notebooks/09_realtime_inference.ipynb --output /tmp/09_realtime_inference.executed.ipynb
+poetry run jupyter execute notebooks/machine_learning/09_realtime_inference.ipynb --output /tmp/09_realtime_inference.executed.ipynb
 ```
 
 La suite couvre contrats, authentification, non-fuite des erreurs/logs, santé,

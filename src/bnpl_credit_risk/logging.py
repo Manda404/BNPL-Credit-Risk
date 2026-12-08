@@ -12,15 +12,11 @@ import sys
 
 from loguru import logger
 
-from bnpl_credit_risk.settings import LoggingConfig, Settings, project_root
-
-_configured = False
+from bnpl_credit_risk.settings import LoggingConfig, Settings
 
 
 def configure_logging(settings: Settings, logging_config: LoggingConfig) -> None:
     """Reset Loguru sinks according to configs/logging.yaml + environment overrides."""
-    global _configured
-
     logger.remove()
     level = settings.log_level or logging_config.level
 
@@ -52,18 +48,3 @@ def configure_logging(settings: Settings, logging_config: LoggingConfig) -> None
         )
 
     logger.configure(extra={"pipeline": "-"})
-    _configured = True
-
-
-def get_pipeline_logger(pipeline_name: str):
-    """Return a logger bound with a pipeline name for consistent log prefixes."""
-    if not _configured:
-        configure_logging(Settings(), _default_logging_config())
-    return logger.bind(pipeline=pipeline_name)
-
-
-def _default_logging_config() -> LoggingConfig:
-    from bnpl_credit_risk.settings import _load_yaml  # local import to avoid cycle at module load
-
-    raw = _load_yaml(project_root() / "configs" / "logging.yaml")
-    return LoggingConfig.model_validate(raw)

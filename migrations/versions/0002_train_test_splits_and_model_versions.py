@@ -5,8 +5,8 @@ a prediction for an application that was in the training side of the model's
 split (docs/agent/decisions.md, D16). customer_id and application_id are the
 dataset's user_id (D14), so they lose their auto-increment counters.
 
-Revision ID: 6195963925e4
-Revises: fe0132f44c5d
+Revision ID: 0002
+Revises: 0001
 Create Date: 2026-12-08 16:49:29.369217
 
 """
@@ -17,8 +17,8 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "6195963925e4"
-down_revision: str | Sequence[str] | None = "fe0132f44c5d"
+revision: str = "0002"
+down_revision: str | Sequence[str] | None = "0001"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

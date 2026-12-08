@@ -47,16 +47,6 @@ def test_config(project_config, tmp_path: Path):
     small cross_validation fold count (fixture only has 200 rows). The raw
     dataset path and artifacts dir are environment concerns, overridden via
     `test_settings` instead."""
-    base = project_config.base.model_copy(
-        update={
-            "paths": project_config.base.paths.model_copy(
-                update={
-                    "data_reports": str(tmp_path / "reports"),
-                    "data_processed": str(tmp_path / "processed"),
-                }
-            )
-        }
-    )
     model = project_config.model.model_copy(
         update={
             "cross_validation": project_config.model.cross_validation.model_copy(
@@ -89,7 +79,6 @@ def test_config(project_config, tmp_path: Path):
     )
     return project_config.model_copy(
         update={
-            "base": base,
             "features": features,
             "model": model,
             "data_split": data_split,

@@ -13,7 +13,6 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
-import pandas as pd
 from sklearn.metrics import (
     average_precision_score,
     balanced_accuracy_score,
@@ -68,21 +67,6 @@ def threshold_dependent_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[
         "specificity": float(specificity_score(y_true, y_pred)),
         "balanced_accuracy": float(balanced_accuracy_score(y_true, y_pred)),
         "confusion_matrix": confusion_counts(y_true, y_pred),
-    }
-
-
-def probability_distribution_summary(y_prob: np.ndarray) -> dict[str, float]:
-    series = pd.Series(y_prob)
-    return {
-        "min": float(series.min()),
-        "max": float(series.max()),
-        "mean": float(series.mean()),
-        "median": float(series.median()),
-        "std": float(series.std()),
-        "p10": float(series.quantile(0.10)),
-        "p25": float(series.quantile(0.25)),
-        "p75": float(series.quantile(0.75)),
-        "p90": float(series.quantile(0.90)),
     }
 
 

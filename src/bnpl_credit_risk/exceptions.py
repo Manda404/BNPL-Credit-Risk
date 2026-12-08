@@ -25,10 +25,6 @@ class DataValidationError(BNPLError):
         self.violations = violations or []
 
 
-class SchemaError(BNPLError):
-    """The dataframe schema does not match what a component expects (columns/dtypes)."""
-
-
 class FeatureEngineeringError(BNPLError):
     """A feature transformer could not be applied to the given input."""
 

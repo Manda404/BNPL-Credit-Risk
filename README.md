@@ -42,7 +42,7 @@ These are model predictions, not guarantees of repayment or automatic credit app
 
 Lowering the threshold flags more applications, generally catching more defaults while increasing false alerts. Raising it generally reduces alerts while allowing more defaults to go undetected.
 
-The threshold published by notebook 06 maximizes **F1**, a statistical balance between precision and recall; it does not optimize profit. [Notebook 07](notebooks/07_business_value.ipynb) adds the business view: with exposure amounts, merchant fees, interest, funding cost and loss given default from [configs/business.yaml](configs/business.yaml), each loan gets a break-even default probability, and profit-based policies can be compared with the F1 threshold. See [Business value](#business-value).
+The threshold published by notebook 06 maximizes **F1**, a statistical balance between precision and recall; it does not optimize profit. [Notebook 07](notebooks/machine_learning/07_business_value.ipynb) adds the business view: with exposure amounts, merchant fees, interest, funding cost and loss given default from [configs/business.yaml](configs/business.yaml), each loan gets a break-even default probability, and profit-based policies can be compared with the F1 threshold. See [Business value](#business-value).
 
 ## What this project delivers
 
@@ -103,7 +103,7 @@ Run notebooks **00 → 06** for the guided model-development workflow. Notebook 
 
 Generated model artifacts are ignored by Git. A fresh clone needs a locally published model, or a trusted artifact bundle copied into `artifacts/models/`; cloning the repository alone does not provide a runnable model.
 
-Already have an approved model? Go directly to [Run the API](#run-the-api) or open [notebook 08](notebooks/08_batch_inference.ipynb) for the detailed batch export.
+Already have an approved model? Go directly to [Run the API](#run-the-api) or open [notebook 08](notebooks/machine_learning/08_batch_inference.ipynb) for the detailed batch export.
 
 ## Notebook workflow
 
@@ -111,16 +111,16 @@ The notebooks call reusable Python classes from `src/bnpl_credit_risk/`. Model l
 
 | Notebook | Purpose | Main result |
 |---|---|---|
-| [00 — Data discovery](notebooks/00_data_discovery.ipynb) | Inspect the raw dataset | Initial data profile |
-| [01 — Data validation](notebooks/01_data_validation.ipynb) | Audit customer IDs and date coverage, validate the contract, and export a chronological split | Train/test CSV files |
-| [02 — Exploratory analysis](notebooks/02_exploratory_data_analysis.ipynb) | Explore distributions, drift and leakage | Data diagnostics and application-time datasets |
-| [03 — Feature engineering](notebooks/03_feature_engineering.ipynb) | Build configured features | Prepared development/test datasets |
-| [04 — Statistical feature selection](notebooks/04_statistical_feature_selection.ipynb) | Screen development features for association with default, temporal stability, and redundancy | `configs/selected_features.yaml` |
-| [05 — Model training](notebooks/05_model_training.ipynb) | Train CatBoost, XGBoost and LightGBM on the selected features, each with its own trainer, then compare them | Saved benchmark and tracked runs |
-| [06 — Model evaluation](notebooks/06_model_evaluation.ipynb) | Check calibration, choose a threshold, explain with SHAP, check the test-set contract, evaluate once and publish | Approved inference artifact |
-| [07 — Business value](notebooks/07_business_value.ipynb) | Replay a lending campaign on the test period: decide with probabilities only, compare the forecast P&L with real outcomes, then simulate other policies, risk and yearly model ROI | Profit, risk and ROI analysis |
-| [08 — Batch inference](notebooks/08_batch_inference.ipynb) | Score the labeled test partition | `data/output/submission.csv` with 11 columns |
-| [09 — Real-time inference](notebooks/09_realtime_inference.ipynb) | Check the environment, launch the API and test HTTP requests | Two accepted requests, two validation errors and API/batch parity checks |
+| [00 — Data discovery](notebooks/machine_learning/00_data_discovery.ipynb) | Inspect the raw dataset | Initial data profile |
+| [01 — Data validation](notebooks/machine_learning/01_data_validation.ipynb) | Audit customer IDs and date coverage, validate the contract, and export a chronological split | Train/test CSV files |
+| [02 — Exploratory analysis](notebooks/machine_learning/02_exploratory_data_analysis.ipynb) | Explore distributions, drift and leakage | Data diagnostics and application-time datasets |
+| [03 — Feature engineering](notebooks/machine_learning/03_feature_engineering.ipynb) | Build configured features | Prepared development/test datasets |
+| [04 — Statistical feature selection](notebooks/machine_learning/04_statistical_feature_selection.ipynb) | Screen development features for association with default, temporal stability, and redundancy | `configs/selected_features.yaml` |
+| [05 — Model training](notebooks/machine_learning/05_model_training.ipynb) | Train CatBoost, XGBoost and LightGBM on the selected features, each with its own trainer, then compare them | Saved benchmark and tracked runs |
+| [06 — Model evaluation](notebooks/machine_learning/06_model_evaluation.ipynb) | Check calibration, choose a threshold, explain with SHAP, check the test-set contract, evaluate once and publish | Approved inference artifact |
+| [07 — Business value](notebooks/machine_learning/07_business_value.ipynb) | Replay a lending campaign on the test period: decide with probabilities only, compare the forecast P&L with real outcomes, then simulate other policies, risk and yearly model ROI | Profit, risk and ROI analysis |
+| [08 — Batch inference](notebooks/machine_learning/08_batch_inference.ipynb) | Score the labeled test partition | `data/output/submission.csv` with 11 columns |
+| [09 — Real-time inference](notebooks/machine_learning/09_realtime_inference.ipynb) | Check the environment, launch the API and test HTTP requests | Two accepted requests, two validation errors and API/batch parity checks |
 
 Notebook 09 starts a local server with `poetry run bnpl-api`, supplies a temporary API key and includes a shutdown cell. Run it step by step; stop any existing server on port 8000 before launching another one.
 
@@ -186,7 +186,7 @@ Inspect the active artifact's metadata and metrics, or use authenticated `GET /v
 
 ## Business value
 
-[Notebook 07](notebooks/07_business_value.ipynb) follows one lending campaign on the reserved test period (1,038 applications, 37 days) the way a lender lives it:
+[Notebook 07](notebooks/machine_learning/07_business_value.ipynb) follows one lending campaign on the reserved test period (1,038 applications, 37 days) the way a lender lives it:
 
 | Phase | What is known | Output |
 |---|---|---|
@@ -356,7 +356,9 @@ The [CI workflow](.github/workflows/ci.yml) runs on every pull request and push 
 
 ```text
 configs/                         Versioned data, model and pipeline configuration
-notebooks/                       Guided workflow: 00 through 09
+notebooks/
+├── machine_learning/            Model workflow: 00 through 09
+└── agents/                      One folder per agent (sql_agent/: database checks)
 src/bnpl_credit_risk/
 ├── api/                         FastAPI app, schemas, service and middleware
 ├── data/                        Loading, cleaning, validation, splitting and drift

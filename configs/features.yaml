@@ -90,12 +90,6 @@ feature_output:
 # Feature set chosen by notebook 04 (statistical selection) and used by notebook 05.
 selected_features_file: configs/selected_features.yaml
 
-# Columns never fed to the model regardless of scope (identifiers / dates / target).
-always_excluded_columns:
-  - user_id
-  - transaction_date
-  - default_flag
-
 numeric_features:
   - age
   - monthly_income

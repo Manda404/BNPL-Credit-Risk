@@ -29,12 +29,6 @@ class MLflowUIHandle:
     def started_by_notebook(self) -> bool:
         return self.process is not None
 
-    def stop(self) -> None:
-        """Stop the server only when this handle started it."""
-        if self.process is not None and self.process.poll() is None:
-            self.process.terminate()
-            self.process = None
-
     def _repr_html_(self) -> str:
         status = "started by this notebook" if self.started_by_notebook else "already running"
         return (

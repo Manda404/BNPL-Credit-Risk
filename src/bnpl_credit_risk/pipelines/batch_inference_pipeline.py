@@ -163,12 +163,6 @@ class BatchInferencePipeline:
             detailed_predictions=detailed,
         )
 
-    @staticmethod
-    def load_predictions(result: BatchInferenceResult) -> pd.DataFrame:
-        if result.output_path.suffix.lower() == ".parquet":
-            return pd.read_parquet(result.output_path)
-        return pd.read_csv(result.output_path)
-
 
 def run_batch_inference_pipeline(
     config: ProjectConfig,
