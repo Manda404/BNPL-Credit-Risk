@@ -54,6 +54,3 @@ mlruns/
 .claude/
 .vscode/
 .idea/
-
-# Public API environment template (no credentials).
-!.env.api.example

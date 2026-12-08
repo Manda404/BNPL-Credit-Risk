@@ -313,7 +313,7 @@ Column selection and output location are configured in [configs/inference.yaml](
 | [configs/business.yaml](configs/business.yaml) | Unit economics for the business value analysis |
 | [configs/inference.yaml](configs/inference.yaml) | Model selection, validation and export columns |
 | [configs/logging.yaml](configs/logging.yaml) | Pipeline logging |
-| [.env.api.example](.env.api.example) | API environment-variable template |
+| [.env.example](.env.example) | Template of `.env`: database passwords and API settings |
 
 General paths can be overridden through `BNPL_*` variables, such as `BNPL_ARTIFACTS_DIR`. API settings use `BNPL_API_*`, including `API_KEY`, `MODEL_VERSION`, `ENVIRONMENT`, `HOST`, `PORT` and concurrency limits. The API configures its own JSON logging through `BNPL_API_LOG_LEVEL`.
 

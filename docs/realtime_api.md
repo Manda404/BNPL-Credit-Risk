@@ -51,8 +51,8 @@ poetry run bnpl-api
 
 L'API écoute sur `http://127.0.0.1:8000`. Swagger est disponible sur `/docs` en
 mode development ; utiliser **Authorize** avec la clé créée. Les variables de
-[.env.api.example](../.env.api.example) peuvent être ajoutées à `.env`, déjà ignoré
-par Git. Ne pas laisser une variable `BNPL_API_MODEL_VERSION` vide : omettre la
+l'API sont décrites dans [.env.example](../.env.example) et se mettent dans `.env`,
+déjà ignoré par Git. Ne pas laisser une variable `BNPL_API_MODEL_VERSION` vide : omettre la
 variable pour utiliser la configuration d'inférence, ou renseigner une version.
 
 Le notebook 09 lance Uvicorn en arrière-plan juste après les imports, avec une clé

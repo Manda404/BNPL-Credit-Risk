@@ -6,11 +6,15 @@ from typing import Literal
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from bnpl_credit_risk.settings import project_root
+
 
 class APISettings(BaseSettings):
     """Isole les paramètres HTTP des configurations d'entraînement existantes."""
 
-    model_config = SettingsConfigDict(env_prefix="BNPL_API_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_prefix="BNPL_API_", env_file=project_root() / ".env", extra="ignore"
+    )
 
     # development rend Swagger visible ; production exige une version immuable explicite.
     environment: Literal["development", "production"] = "development"
