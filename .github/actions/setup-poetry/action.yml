@@ -1,10 +1,16 @@
 name: Set up Python and Poetry
 description: Install Python 3.11, Poetry and the locked dependencies, with the virtualenv cached.
 
+inputs:
+  install-args:
+    description: Extra arguments for `poetry install`, e.g. --only main.
+    required: false
+    default: ""
+
 runs:
   using: composite
   steps:
-    - uses: actions/setup-python@v5
+    - uses: actions/setup-python@v6
       id: python
       with:
         python-version: "3.11"
@@ -21,10 +27,12 @@ runs:
       uses: actions/cache@v4
       with:
         path: .venv
-        key: venv-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('poetry.lock') }}
+        key: venv-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('poetry.lock') }}-${{ inputs.install-args }}
 
     - name: Install locked dependencies
       shell: bash
+      env:
+        INSTALL_ARGS: ${{ inputs.install-args }}
       run: |
         poetry env use "$(which python)"
-        poetry install --no-interaction
+        poetry install --no-interaction $INSTALL_ARGS

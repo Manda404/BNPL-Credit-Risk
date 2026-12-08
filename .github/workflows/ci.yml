@@ -22,7 +22,7 @@ jobs:
     name: Lint, format and types
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-poetry
       - name: Check dependency lock
         run: poetry check --lock
@@ -37,7 +37,7 @@ jobs:
     name: Tests and coverage
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-poetry
       - name: Unit and integration tests
         # Coverage threshold: [tool.coverage.report] fail_under in pyproject.toml.
@@ -54,6 +54,6 @@ jobs:
     needs: [quality, tests]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build production image
         run: docker build -f Dockerfile.api -t bnpl-api:ci .

@@ -374,7 +374,7 @@ tests/                           Unit and integration tests
 docs/                            Data contract, batch inference and API guides
 Dockerfile.api                   API container image
 docker-compose.api.yml           API runtime configuration
-.github/                         CI quality gate and nightly batch scoring
+.github/                         CI quality gate and manual batch scoring
 Makefile                         make ci, test, lint, serve-api
 ```
 

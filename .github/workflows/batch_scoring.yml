@@ -1,0 +1,55 @@
+name: Batch scoring
+
+# Manual only. The nightly schedule was removed because a fresh runner has no
+# approved model (artifacts/models/ is not in Git), so every run failed.
+# To schedule it again, fetch the model first (MLflow registry, release asset...)
+# and add back:  schedule: [{cron: "0 2 * * *"}]
+on:
+  workflow_dispatch:
+    inputs:
+      input_path:
+        description: "CSV of applications to score"
+        required: true
+        default: "data/processed/applications_to_score.csv"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: batch-scoring
+  cancel-in-progress: false
+
+jobs:
+  score:
+    name: Score applications
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Passed through env, never interpolated into the script (injection-safe).
+      INPUT_PATH: ${{ inputs.input_path }}
+      MODEL_POINTER: artifacts/models/latest.json
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/setup-poetry
+        with:
+          install-args: --only main
+
+      - name: Check model and input
+        run: |
+          test -f "$MODEL_POINTER" || { echo "::error title=No model::$MODEL_POINTER is missing. Publish an approved model (notebook 06) where the runner can fetch it."; exit 1; }
+          test -f "$INPUT_PATH" || { echo "::error title=No input::$INPUT_PATH does not exist."; exit 1; }
+
+      - name: Run batch inference
+        run: |
+          poetry run bnpl-risk predict-batch \
+            --input "$INPUT_PATH" \
+            --output "data/predictions/predictions_$(date +%Y_%m_%d).csv"
+
+      - name: Upload predictions
+        uses: actions/upload-artifact@v4
+        with:
+          name: bnpl-predictions
+          path: data/predictions/*.csv
+          if-no-files-found: error
+          retention-days: 30

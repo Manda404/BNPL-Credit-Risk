@@ -123,8 +123,10 @@ codes, so any of the following can drive it without touching
   >> logs/cron_batch.log 2>&1
 ```
 
-**GitHub Actions** — see [.github/workflows/nightly_batch.yml](../.github/workflows/nightly_batch.yml),
-scheduled at 02:00 UTC, also runnable on demand via `workflow_dispatch`.
+**GitHub Actions** — see [.github/workflows/batch_scoring.yml](../.github/workflows/batch_scoring.yml),
+run on demand via `workflow_dispatch`. It is not scheduled yet: a fresh runner
+has no approved model, so the model must first be fetched from a store
+(MLflow registry, release asset) before adding back a nightly cron.
 
 **Airflow** (future) — wrap `poetry run bnpl-risk predict-batch ...` in a
 `BashOperator`; the command has no Airflow-specific code, so this is a
