@@ -3,13 +3,25 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
+from bnpl_credit_risk.models.persistence import ArtifactBundle
 from bnpl_credit_risk.pipelines.batch_inference_pipeline import run_batch_inference_pipeline
-from bnpl_credit_risk.pipelines.training_pipeline import run_training_pipeline
 
 
 @pytest.fixture
-def trained_model(test_settings, test_config):
-    return run_training_pipeline(test_config, test_settings)
+def trained_model(fitted_model, test_settings, test_config):
+    """Publish an approved bundle as notebook 06 does, under the tmp artifacts dir."""
+    bundle = ArtifactBundle(
+        pipeline=fitted_model,
+        metadata={"approved_for_inference": True, "risk_scope": test_config.model.risk_scope},
+        metrics={},
+        threshold={
+            "threshold": 0.5,
+            "risk_bands": [band.model_dump() for band in test_config.training.risk_bands],
+        },
+        feature_schema={"input_features": fitted_model.feature_names},
+        version="test-version",
+    )
+    return bundle.save(test_settings.resolve(test_settings.artifacts_dir) / "models")
 
 
 def test_batch_inference_scores_applications_without_target(

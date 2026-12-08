@@ -1,24 +1,4 @@
-# Training pipeline configuration: splitting and threshold selection policy.
-
-split:
-  # stratified_random : sklearn train_test_split(stratify=target) — matches the
-  #                      original notebook. Ignores time; can leak future
-  #                      information into training when data has a time axis.
-  # group_by_user      : GroupShuffleSplit on id_column. Guarantees no user
-  #                      appears in both train and test. On this dataset every
-  #                      user_id already appears exactly once, so it is
-  #                      numerically equivalent to stratified_random today —
-  #                      kept configurable for when the data grows multi-row-
-  #                      per-user.
-  # time_based         : sort by date_column, train on the earliest rows, test
-  #                      on the most recent. Simulates real deployment (score
-  #                      future applications using a model trained on the
-  #                      past). DEFAULT — this dataset spans 2023-01-01 to
-  #                      2024-12-31 and a time split is the only one that
-  #                      avoids look-ahead bias.
-  strategy: time_based
-  test_size: 0.2
-  random_seed: 42
+# MLflow tracking, decision threshold policy and risk bands.
 
 mlflow:
   enabled: true

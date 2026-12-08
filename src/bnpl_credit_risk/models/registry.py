@@ -16,7 +16,7 @@ def resolve_model_dir(models_dir: Path, model_version: str) -> Path:
         pointer_path = models_dir / LATEST_POINTER_FILENAME
         if not pointer_path.exists():
             raise ModelNotFoundError(
-                f"No trained model found: {pointer_path} does not exist. Run `bnpl-risk train` first."
+                f"No trained model found: {pointer_path} does not exist. Publish an approved model from notebook 06 first."
             )
         pointer = json.loads(pointer_path.read_text())
         version = pointer.get("version")

@@ -2,24 +2,11 @@ from __future__ import annotations
 
 from bnpl_credit_risk.inference.predictor import Predictor
 from bnpl_credit_risk.models.persistence import ArtifactBundle
-from bnpl_credit_risk.models.trainer import ModelTrainer
 
 
-def _fit_tiny_pipeline(sample_df, project_config):
-    target = project_config.data.target_column
-    X = sample_df.drop(columns=[target])
-    y = sample_df[target]
-    model_config = project_config.model.model_copy(
-        update={"xgboost_params": {**project_config.model.xgboost_params, "n_estimators": 10, "max_depth": 2}}
-    )
-    trainer = ModelTrainer(model_config, project_config.features)
-    return trainer.train(X, y, date_column=project_config.data.date_column)
-
-
-def test_predictor_score_output_schema(sample_df, project_config):
-    pipeline = _fit_tiny_pipeline(sample_df, project_config)
+def test_predictor_score_output_schema(sample_df, project_config, fitted_model):
     bundle = ArtifactBundle(
-        pipeline=pipeline,
+        pipeline=fitted_model,
         metadata={},
         metrics={},
         threshold={

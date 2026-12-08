@@ -46,7 +46,7 @@ def test_config(project_config, tmp_path: Path):
     """project_config with pipeline-output paths redirected into tmp_path and a
     small cross_validation fold count (fixture only has 200 rows). The raw
     dataset path and artifacts dir are environment concerns, overridden via
-    `test_settings` instead — see docs/architecture.md#configuration-flow."""
+    `test_settings` instead."""
     base = project_config.base.model_copy(
         update={
             "paths": project_config.base.paths.model_copy(
@@ -100,3 +100,29 @@ def test_config(project_config, tmp_path: Path):
             "training": training,
         }
     )
+
+
+@pytest.fixture
+def fitted_model(sample_df, test_settings, test_config):
+    """Small boosting model trained like notebook 05, on the raw application features."""
+    from bnpl_credit_risk.features.builder import resolve_feature_columns
+    from bnpl_credit_risk.features.selected_features import SelectedFeatures
+    from bnpl_credit_risk.models.xgboost_model import XGBoostTrainer
+
+    engineered = set(test_config.features.engineered_features)
+    numeric, categorical = resolve_feature_columns(
+        test_config.features, test_config.model.risk_scope
+    )
+    features = SelectedFeatures(
+        numeric_features=tuple(name for name in numeric if name not in engineered),
+        categorical_features=tuple(name for name in categorical if name not in engineered),
+        target_column=test_config.data.target_column,
+        risk_scope=test_config.model.risk_scope,
+    )
+    trainer = XGBoostTrainer(
+        settings=test_settings,
+        config=test_config,
+        params={"n_estimators": 10, "max_depth": 2},
+        features=features,
+    )
+    return trainer.run(sample_df).model

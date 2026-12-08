@@ -1,7 +1,7 @@
 """ThresholdSelector — chooses a decision threshold instead of assuming 0.5.
 
-Selection happens on out-of-fold probabilities from the TRAIN split (see
-pipelines/training_pipeline.py), never on the held-out test set — otherwise
+Selection happens on out-of-fold development probabilities (see
+pipelines/boosting_evaluation_pipeline.py), never on the held-out test set — otherwise
 the reported test metrics would be optimistic because the threshold was
 tuned on the same data used to evaluate it.
 """

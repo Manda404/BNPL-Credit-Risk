@@ -47,7 +47,7 @@ The current threshold maximizes **F1**, a statistical balance between precision 
 
 The implementation connects this business question to a reproducible model-development and serving workflow:
 
-- **Eight notebooks**, from data discovery to real-time HTTP tests.
+- **Ten notebooks**, from data discovery to business value, batch scoring and real-time HTTP tests.
 - **XGBoost, LightGBM and CatBoost comparison**, with out-of-fold evaluation and MLflow tracking.
 - **Versioned model artifacts**, including the input schema, metrics, threshold and risk bands.
 - **Batch inference**, with a detailed CSV linking predictions to observed labels on the test partition.
@@ -90,11 +90,7 @@ Select the Python environment returned by the last command as your notebook kern
 
 Before training, review `configs/training.yaml`. Its MLflow settings currently point to a developer's local storage. Set `tracking_uri` and `artifact_uri` to locations available on your machine, or set `mlflow.enabled: false` to run without tracking.
 
-Validate the raw dataset:
-
-```bash
-poetry run bnpl-risk validate
-```
+Notebook 01 validates the raw dataset against the contract in `configs/data.yaml`.
 
 ### 3. Publish a model, then score it
 
@@ -292,8 +288,6 @@ General paths can be overridden through `BNPL_*` variables, such as `BNPL_ARTIFA
 
 When enabled, MLflow records benchmark/model runs, metrics, predictions, diagnostic figures and publication information. Configure its storage before running notebooks 05–06. The serving API reads the local approved artifact registry; it does not require a running MLflow server to score requests.
 
-The Typer commands `bnpl-risk train` and `bnpl-risk evaluate` remain available for the separate sklearn/XGBoost workflow. Use notebooks 05–06 for the multi-model benchmark described above.
-
 ## Docker deployment
 
 Set the API key as shown above and pin a version present in your local artifact registry:
@@ -337,20 +331,20 @@ The [API checks workflow](.github/workflows/api-tests.yml) defines lint, type ch
 configs/                         Versioned data, model and pipeline configuration
 notebooks/                       Guided workflow: 00 through 08
 src/bnpl_credit_risk/
-├── api/                         FastAPI app, schemas, service, middleware and client
+├── api/                         FastAPI app, schemas, service and middleware
 ├── data/                        Loading, cleaning, validation, splitting and drift
-├── features/                    Feature engineering, preprocessing and leakage controls
-├── models/                      Model implementations, calibration and persistence
+├── features/                    Feature engineering, statistical selection and leakage controls
+├── models/                      Boosting trainers, model comparison and persistence
 ├── evaluation/                  Metrics, threshold selection and diagnostics
 ├── inference/                   Shared Predictor and file-based batch scoring
-├── pipelines/                   Training, evaluation and inference orchestration
+├── pipelines/                   Feature, benchmark, evaluation and inference orchestration
 ├── tracking/                    MLflow tracking and model publication
 ├── visualization/               Analysis and reporting figures
-└── cli.py                       bnpl-risk commands
+└── cli.py                       bnpl-risk predict-batch
 artifacts/models/                Local versioned artifacts and latest.json
 data/                           Raw, intermediate, prepared and output datasets
-tests/                           Unit, integration and regression tests
-docs/                            Data, modeling, inference and deployment guides
+tests/                           Unit and integration tests
+docs/                            Data contract, batch inference and API guides
 Dockerfile.api                   API container image
 docker-compose.api.yml          API runtime configuration
 ```
@@ -363,9 +357,5 @@ docker-compose.api.yml          API runtime configuration
 | [API operations](docs/realtime_api.md) | Configuration, endpoints, monitoring and rollback |
 | [Batch inference](docs/inference.md) | Input/output contracts and orchestration |
 | [Data contract](docs/data_contract.md) | Validation rules and leakage analysis |
-| [Architecture](docs/architecture.md) | Package organization and original pipeline design |
-| [Modeling](docs/modeling.md) | Split strategies, thresholds and the original sklearn workflow |
-| [Model card](docs/model_card.md) | Intended use and limitations of the original reference model |
-| [Notebook migration](docs/notebook_migration.md) | Correspondence with the original exploratory notebook |
 
-Historical modeling documentation describes earlier reference runs. For the model you actually serve, use its versioned metadata, metrics and threshold files and the results of notebook 06.
+For the model you actually serve, use its versioned metadata, metrics and threshold files, the results of notebook 06 and the business analysis of notebook 07.

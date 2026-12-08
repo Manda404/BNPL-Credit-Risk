@@ -6,7 +6,6 @@ import pytest
 from bnpl_credit_risk.constants import RISK_SCOPE_APPLICATION, RISK_SCOPE_BEHAVIORAL
 from bnpl_credit_risk.exceptions import FeatureEngineeringError
 from bnpl_credit_risk.features.builder import BNPLFeatureBuilder, resolve_feature_columns
-from bnpl_credit_risk.features.transformers import FeatureEngineeringTransformer
 
 
 def test_payment_stress_is_delay_times_missed(sample_df, project_config):
@@ -167,19 +166,3 @@ def test_resolve_feature_columns_includes_behavioral_for_behavioral_risk(project
     assert "repayment_delay_days" in numeric
     assert "risk_score" in numeric
     assert "customer_segment" in categorical
-
-
-def test_feature_engineering_transformer_is_sklearn_compatible(sample_df, project_config):
-    transformer = FeatureEngineeringTransformer(
-        project_config.features,
-        risk_scope=RISK_SCOPE_APPLICATION,
-    )
-    fitted = transformer.fit(sample_df)
-    assert fitted is transformer  # fit returns self, no learned state
-    out = transformer.transform(sample_df)
-    assert "installment_amount" in out.columns
-    assert "payment_stress" not in out.columns
-    feature_names = transformer.get_feature_names_out(list(sample_df.columns))
-    assert "installment_burden_ratio" in feature_names
-    assert "payment_stress" not in feature_names
-    assert "is_high_risk" not in feature_names

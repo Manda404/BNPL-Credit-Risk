@@ -12,7 +12,6 @@ from loguru import logger
 from pydantic import ValidationError
 
 from bnpl_credit_risk.api.app import create_app
-from bnpl_credit_risk.api.client import BNPLAPIClient
 from bnpl_credit_risk.api.schemas import ApplicationRequest
 from bnpl_credit_risk.api.service import RealtimeInferenceService
 from bnpl_credit_risk.api.settings import APISettings
@@ -336,24 +335,9 @@ def test_unready_returns_503(client):
     assert client.get("/health/ready").status_code == 503
 
 
-def test_trained_pipeline_http_parity(sample_df, project_config, api_settings, bundle, payload):
-    """Entraîner un petit pipeline réel et comparer sa prédiction directe à la réponse HTTP de l’API."""
-    from bnpl_credit_risk.models.trainer import ModelTrainer
-
-    model_config = project_config.model.model_copy(
-        update={
-            "xgboost_params": {
-                **project_config.model.xgboost_params,
-                "n_estimators": 5,
-                "max_depth": 2,
-            },
-        }
-    )
-    bundle.pipeline = ModelTrainer(model_config, project_config.features).train(
-        sample_df.drop(columns=["default_flag"]),
-        sample_df["default_flag"],
-        date_column="transaction_date",
-    )
+def test_trained_pipeline_http_parity(fitted_model, project_config, api_settings, bundle, payload):
+    """Utiliser un petit modèle boosting réel et comparer sa prédiction directe à la réponse HTTP de l’API."""
+    bundle.pipeline = fitted_model
     service = RealtimeInferenceService(Predictor(bundle), project_config, api_settings)
     expected = service.predictor.score(pd.DataFrame([payload]), "user_id").iloc[0]
     with TestClient(create_app(api_settings, service_factory=lambda: service)) as client:
@@ -361,31 +345,6 @@ def test_trained_pipeline_http_parity(sample_df, project_config, api_settings, b
     assert response.status_code == 200
     assert response.json()["default_probability"] == pytest.approx(expected.default_probability)
     assert response.json()["default_risk_class"] == expected.predicted_default
-
-
-def test_python_client(payload):
-    """Vérifier l’envoi de la clé et la lecture d’une réponse typée avec un transport HTTP simulé."""
-    import httpx
-
-    def handler(request):
-        """Vérifier le header secret du client puis retourner une réponse HTTP synthétique cohérente."""
-        assert request.headers["X-API-Key"] == KEY
-        return httpx.Response(
-            200,
-            json={
-                "user_id": payload["user_id"],
-                "default_probability": 0.4,
-                "default_risk_class": 1,
-                "decision_threshold": 0.4,
-                "risk_band": "High Risk",
-                "model_version": "v1",
-                "scoring_timestamp": "2026-01-01T00:00:00Z",
-                "request_id": "test",
-            },
-        )
-
-    with BNPLAPIClient("http://test", KEY, transport=httpx.MockTransport(handler)) as client:
-        assert client.predict(ApplicationRequest(**payload)).model_version == "v1"
 
 
 def test_published_boosting_wrapper_is_supported(bundle, payload, project_config, api_settings):

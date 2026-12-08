@@ -1,8 +1,8 @@
 # Inference
 
 Batch is the priority use case: score a CSV of applications once a night.
-Realtime scoring reuses the same core (`Predictor`) but no API server is
-built here — see [inference/realtime.py](../src/bnpl_credit_risk/inference/realtime.py).
+Realtime scoring reuses the same core (`Predictor`) through the FastAPI
+service — see [realtime_api.md](realtime_api.md).
 
 ## Publication prerequisite
 
@@ -127,13 +127,5 @@ codes, so any of the following can drive it without touching
 scheduled at 02:00 UTC, also runnable on demand via `workflow_dispatch`.
 
 **Airflow** (future) — wrap `poetry run bnpl-risk predict-batch ...` in a
-`BashOperator` / `PythonOperator` calling `scripts/predict_batch.py`; the
-script has no Airflow-specific code, so this is a config change, not a
-rewrite.
-
-## Realtime (minimal, not built out)
-
-`inference/predictor.py::Predictor` and `inference/realtime.py::score_single`
-score one record synchronously with no batch-specific I/O. A future FastAPI
-route would call `score_single(predictor, record, id_column)` directly — no
-new scoring logic needed, only request/response plumbing.
+`BashOperator`; the command has no Airflow-specific code, so this is a
+config change, not a rewrite.

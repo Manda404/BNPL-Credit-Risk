@@ -49,13 +49,7 @@ sensible way to quarantine a missing column.
 
 ## Stratified train/test export
 
-For workflows that explicitly need materialized CSV partitions, run:
-
-```bash
-poetry run python scripts/split_data.py
-```
-
-This validates the source dataset, performs a reproducible split stratified on
+Notebook 01 materializes the CSV partitions with `DataSplitPipeline`. It validates the source dataset, performs a reproducible split stratified on
 `default_flag` (`90%` train, `10%` test, seed `42`), and writes:
 
 - `data/raw/train.csv`
@@ -64,8 +58,7 @@ This validates the source dataset, performs a reproducible split stratified on
 
 Implementation: `data/partitioning.py`, orchestrated by
 `pipelines/data_split_pipeline.py`. The pipeline receives the dataframe to
-split explicitly; the command-line script is responsible for loading and
-cleaning the source CSV. Proportion, seed, output files and visualization are
+split explicitly; notebook 01 loads and cleans the source CSV first. Proportion, seed, output files and visualization are
 defined in `configs/data_split.yaml`; notebooks do not redefine them. The
 export is intentionally separate from
 the production model's default `time_based` evaluation protocol: a random
@@ -125,14 +118,14 @@ installment relative to monthly income.
 - **`application_risk`** (default, `configs/model.yaml`) — excludes every
   leaky column above. This is the model that answers the real business
   question: *should we grant this BNPL loan?*
-- **`behavioral_risk`** (`configs/model_behavioral_risk.yaml`, run explicitly)
+- **`behavioral_risk`** (analysis only, notebook 02)
   — includes everything, reproducing the original notebook's feature set.
   Useful for **in-life risk monitoring / collections prioritization** on
   loans that have already been granted — never for the accept/reject
   decision.
 
 Measured impact on held-out ROC-AUC (same data, same split, same XGBoost
-params — see `tests/regression/test_notebook_parity.py`):
+params, measured with the original reference workflow):
 
 | Scope | ROC-AUC (test) |
 |---|---|

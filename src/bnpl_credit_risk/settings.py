@@ -23,7 +23,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from bnpl_credit_risk.constants import (
     RISK_SCOPES,
-    SPLIT_STRATEGIES,
     THRESHOLD_POLICIES,
     VALIDATION_STRATEGIES,
 )
@@ -175,12 +174,6 @@ class FeaturesConfig(BaseModel):
 # --------------------------------------------------------------------------- #
 # configs/model.yaml
 # --------------------------------------------------------------------------- #
-class CalibrationConfig(BaseModel):
-    enabled: bool
-    method: Literal["sigmoid", "isotonic"]
-    cv: int
-
-
 class CrossValidationConfig(BaseModel):
     enabled: bool
     n_splits: int
@@ -227,9 +220,7 @@ class BoostingBenchmarkConfig(BaseModel):
 
 class ModelConfig(BaseModel):
     risk_scope: Literal["application_risk", "behavioral_risk"]
-    algorithm: str
     xgboost_params: dict[str, Any]
-    calibration: CalibrationConfig
     cross_validation: CrossValidationConfig
     benchmark: BoostingBenchmarkConfig
 
@@ -282,7 +273,6 @@ class RiskBandConfig(BaseModel):
 
 
 class TrainingConfig(BaseModel):
-    split: SplitConfig
     mlflow: MLflowRunConfig
     threshold: ThresholdPolicyConfig
     risk_bands: list[RiskBandConfig]
@@ -401,46 +391,25 @@ def _load_yaml(path: Path) -> dict[str, Any]:
     return content
 
 
-def load_config(
-    config_dir: Path | None = None,
-    *,
-    model_config_path: Path | None = None,
-    inference_config_path: Path | None = None,
-) -> ProjectConfig:
-    """Load and validate the full project configuration.
-
-    Parameters
-    ----------
-    config_dir:
-        Directory containing base.yaml/data.yaml/features.yaml/... Defaults to
-        `<project_root>/configs`.
-    model_config_path:
-        Override for model.yaml — e.g. pass configs/model_behavioral_risk.yaml
-        to explicitly opt into the behavioral_risk profile. Defaults to
-        `<config_dir>/model.yaml`.
-    inference_config_path:
-        Override for inference.yaml. Defaults to `<config_dir>/inference.yaml`.
-    """
+def load_config(config_dir: Path | None = None) -> ProjectConfig:
+    """Load and validate the full project configuration from `config_dir`
+    (default `<project_root>/configs`)."""
     config_dir = config_dir or (project_root() / "configs")
 
     base = BaseConfig.model_validate(_load_yaml(config_dir / "base.yaml"))
     data = DataConfig.model_validate(_load_yaml(config_dir / "data.yaml"))
     features = FeaturesConfig.model_validate(_load_yaml(config_dir / "features.yaml"))
-    model = ModelConfig.model_validate(_load_yaml(model_config_path or (config_dir / "model.yaml")))
+    model = ModelConfig.model_validate(_load_yaml(config_dir / "model.yaml"))
     training = TrainingConfig.model_validate(_load_yaml(config_dir / "training.yaml"))
     data_split = StratifiedDataSplitConfig.model_validate(
         _load_yaml(config_dir / "data_split.yaml")
     )
-    inference = InferenceConfig.model_validate(
-        _load_yaml(inference_config_path or (config_dir / "inference.yaml"))
-    )
+    inference = InferenceConfig.model_validate(_load_yaml(config_dir / "inference.yaml"))
     logging_cfg = LoggingConfig.model_validate(_load_yaml(config_dir / "logging.yaml"))
     business = BusinessConfig.model_validate(_load_yaml(config_dir / "business.yaml"))
 
     if model.risk_scope not in RISK_SCOPES:
         raise ConfigError(f"Unknown risk_scope '{model.risk_scope}', expected one of {RISK_SCOPES}")
-    if training.split.strategy not in SPLIT_STRATEGIES:
-        raise ConfigError(f"Unknown split strategy '{training.split.strategy}'")
     if training.threshold.policy not in THRESHOLD_POLICIES:
         raise ConfigError(f"Unknown threshold policy '{training.threshold.policy}'")
     if data.validation.strategy not in VALIDATION_STRATEGIES:
