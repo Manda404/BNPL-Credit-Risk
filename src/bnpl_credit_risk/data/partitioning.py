@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import tempfile
+from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 from loguru import logger
@@ -25,12 +30,46 @@ class DatasetSplit:
     random_seed: int
 
 
+SPLIT_MANIFEST_FILENAME = "split_manifest.json"
+
+
 @dataclass(frozen=True)
 class SavedSplitPaths:
-    """Locations of the two persisted CSV partitions."""
+    """Locations of the two persisted CSV partitions, and of their split manifest."""
 
     train_path: Path
     test_path: Path
+    manifest_path: Path | None = None  # None when the frames carry no id column
+    split_id: str | None = None
+
+
+def split_fingerprint(train_ids: Iterable[Any], test_ids: Iterable[Any]) -> str:
+    """Identity of a train/test partition: same ids on each side give the same id,
+    whatever the row order; moving a single row to the other side changes it."""
+    payload = json.dumps(
+        {"train": sorted(int(i) for i in train_ids), "test": sorted(int(i) for i in test_ids)}
+    )
+    return hashlib.sha256(payload.encode()).hexdigest()[:16]
+
+
+def model_split_record(
+    train_ids: Iterable[Any], test_ids: Iterable[Any], id_column: str
+) -> dict[str, Any]:
+    """What a published model stores in split.json: the exact users it was trained
+    and tested on, so the platform only ever scores users it has not seen."""
+    train, test = sorted(int(i) for i in train_ids), sorted(int(i) for i in test_ids)
+    overlap = set(train) & set(test)
+    if overlap:
+        raise DataValidationError(
+            f"{len(overlap)} {id_column}(s) are both in training and test data, "
+            f"e.g. {sorted(overlap)[:5]}: rerun the split before publishing."
+        )
+    return {
+        "split_id": split_fingerprint(train, test),
+        "id_column": id_column,
+        "train_ids": train,
+        "test_ids": test,
+    }
 
 
 def stratified_train_test_split(
@@ -102,8 +141,14 @@ def save_train_test_csv(
     output_dir: str | Path,
     train_filename: str = "train.csv",
     test_filename: str = "test.csv",
+    id_column: str = "user_id",
 ) -> SavedSplitPaths:
-    """Persist train and test CSV files atomically in ``output_dir``."""
+    """Persist train and test CSV files atomically in ``output_dir``.
+
+    When both frames carry ``id_column``, also writes ``split_manifest.json``: the
+    split's fingerprint (``split_id``) and sizes, so a model trained on these files
+    can later say exactly which users it has seen (see docs/agent/decisions.md, D16).
+    """
     _validate_filename(train_filename)
     _validate_filename(test_filename)
     if train_filename == test_filename:
@@ -116,10 +161,27 @@ def save_train_test_csv(
     _write_csv_atomic(train_df, train_path)
     _write_csv_atomic(test_df, test_path)
 
+    manifest_path, split_id = None, None
+    if id_column in train_df.columns and id_column in test_df.columns:
+        split_id = split_fingerprint(train_df[id_column], test_df[id_column])
+        manifest_path = destination / SPLIT_MANIFEST_FILENAME
+        manifest = {
+            "split_id": split_id,
+            "id_column": id_column,
+            "train_file": train_filename,
+            "test_file": test_filename,
+            "n_train": len(train_df),
+            "n_test": len(test_df),
+            "created_at": datetime.now().isoformat(timespec="seconds"),
+        }
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+
     logger.bind(pipeline="data.partitioning").info(
-        "Saved dataset partitions train={} test={}", train_path, test_path
+        "Saved dataset partitions train={} test={} split_id={}", train_path, test_path, split_id
     )
-    return SavedSplitPaths(train_path=train_path, test_path=test_path)
+    return SavedSplitPaths(
+        train_path=train_path, test_path=test_path, manifest_path=manifest_path, split_id=split_id
+    )
 
 
 def _target_rates(df: pd.DataFrame, target_column: str) -> dict[str, float]:

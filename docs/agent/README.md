@@ -71,11 +71,17 @@ scientist**, et de passer de « une probabilité » à « une décision chiffré
 
 ### 4.1 Rôle des jeux de données
 
-- `train.csv` reste hors ligne : c'est l'historique qui a servi à entraîner le
-  modèle.
-- `test.csv` devient le **portefeuille vivant** : les clients et demandes que la
-  plateforme interroge et score. On ne déplace pas le fichier, on l'**ingère**
-  dans la base (ingestion rejouable, le CSV reste la source).
+- La base est la **suite logique du dataset fourni**,
+  `data/raw/BNPL_CreditRisk_Dataset.csv` (10 345 lignes) : elle contient **tous**
+  ses clients et demandes. `train.csv` et `test.csv` ne sont pas des sources :
+  ce sont deux morceaux du même dataset, produits par le pipeline de découpage et
+  refaits à chaque réentraînement.
+- **`user_id` est la clé** qui relie le dataset et la base :
+  `customer_id` = `application_id` = `user_id`. Toute information ajoutée (email,
+  marchand, échéancier…) dépend seulement du `user_id`. Un client garde donc la
+  même identité quel que soit le découpage train/test.
+- On ne déplace pas le fichier, on l'**ingère** dans la base (ingestion
+  rejouable, le CSV reste la source).
 - Option plus réaliste : rejouer les demandes dans l'ordre de `transaction_date`,
   comme si elles arrivaient au fil de l'eau. Les résultats (défaut ou non)
   n'arrivent qu'après, comme dans la vraie vie.
@@ -92,9 +98,9 @@ Exemple de ce qu'on invente pour chaque client (tout est fictif) :
 
 | Champ | Exemple | Règle de génération |
 |---|---|---|
-| `email` | `amelia.schmidt.0412@example.com` | `prenom.nom.<4 chiffres>@example.com`, unique |
+| `email` | `charlie.taylor.00010@example.com` | `prenom.nom.<user_id sur 5 chiffres>@example.com` : unique par construction et relié au dataset |
 | `full_name` | Amelia Schmidt | prénoms et noms plausibles pour le pays (`location`) |
-| `phone` | `+44 7700 900412` | plages réservées à la fiction quand le pays en a une (UK `07700 900xxx`, Australie `0491 570 xxx`), sinon un format visiblement fictif |
+| `phone` | `+44 7700 900551` | plages réservées à la fiction quand le pays en a une (UK `07700 900xxx`, Amérique du Nord `555-01xx`), sinon un préfixe invalide (`+49 0000 …`) |
 | `city` | Hamburg | une ville du pays du client |
 | `signup_date` | 2023-03-14 | avant la première demande du client |
 | `preferred_channel` | email / sms / app | tiré au hasard |
@@ -165,7 +171,7 @@ migrations versionnées (Alembic), un rôle `agent_readonly` qui ne voit que des
 Le but n'est **pas** de fabriquer des données importantes. Il s'agit seulement
 d'avoir une base qui ressemble à une vraie base métier : plusieurs tables
 reliées par des clés, sur lesquelles on fait des jointures. Les tables de
-référence viennent des valeurs réelles du jeu de test : 6 pays, 5 catégories,
+référence viennent des valeurs réelles du dataset fourni : 6 pays, 5 catégories,
 4 types d'emploi.
 
 | Table | Contenu | Origine |
@@ -199,7 +205,7 @@ JOIN application a       USING (customer_id)
 JOIN merchant m          ON m.merchant_id = a.merchant_id
 JOIN product_category pc ON pc.code = a.product_category
 JOIN country co          ON co.code = c.country
-WHERE c.email = 'amelia.schmidt.0412@example.com';
+WHERE c.email = 'charlie.taylor.00010@example.com';
 
 -- PD moyenne et taux de défaut observé par pays et catégorie
 SELECT co.name, pc.label, AVG(pr.pd) AS avg_pd, AVG(o.default_flag) AS observed_default_rate
@@ -435,7 +441,7 @@ Par agent :
 | Phase | Contenu | Livrable vérifiable |
 |---|---|---|
 | **0. Maturation** | Ce document, décisions sur les questions ouvertes | Document validé |
-| **1. Plateforme de données** (cette branche) | PostgreSQL, schéma, migrations, ingestion de `test.csv`, identité synthétique (emails, noms…), tables de référence et synthétiques pour les jointures, contrôles qualité | `make db-up && make db-load` + tests d'ingestion |
+| **1. Plateforme de données** (cette branche) | PostgreSQL, schéma, migrations, ingestion du dataset fourni (clé `user_id`), identité synthétique (emails, noms…), tables de référence et synthétiques pour les jointures, contrôles qualité | `make db-up && make db-load` + tests d'ingestion |
 | **2. Services sans LLM** | `score_application`, `explain_prediction`, `segment_analysis`, `simulate_campaign` en Python pur | Tests unitaires, résultats identiques au notebook 07 |
 | **3. Agents** | Orchestrateur + agents SQL, explicabilité, décision ; règles, `audit_log` | Jeu de questions de référence qui passe, par agent |
 | **4. Dashboards et campagnes** | Agent visualisation (gabarits puis code en bac à sable), brouillons de campagne, validation humaine | Démo de bout en bout |
@@ -450,7 +456,7 @@ vaut que ce que valent ses outils.
    change les outils prioritaires et ce que « relancer » veut dire.
 2. **Base de données** : PostgreSQL en Docker (recommandé) ou SQLite pour
    commencer ?
-3. **Temps réel simulé** : ingérer `test.csv` d'un coup, ou rejouer les demandes
+3. **Temps réel simulé** : ingérer le dataset d'un coup, ou rejouer les demandes
    par date, avec des résultats qui arrivent plus tard ?
 4. **Interface** : Streamlit (rapide), une application web, ou seulement un
    serveur MCP utilisé depuis Claude ?

@@ -94,7 +94,9 @@ class Customer(Base):
         CheckConstraint("preferred_channel IN ('email', 'sms', 'app')", name="channel"),
     )
 
-    customer_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    customer_id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=False
+    )  # = user_id
     source_user_id: Mapped[int] = mapped_column(Integer, unique=True)  # `user_id` of the CSV
     email: Mapped[str] = mapped_column(String(254), unique=True)
     full_name: Mapped[str] = mapped_column(String(128))
@@ -127,7 +129,9 @@ class Application(Base):
         CheckConstraint("bnpl_installments > 0", name="installments_positive"),
     )
 
-    application_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    application_id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, autoincrement=False
+    )  # = user_id
     customer_id: Mapped[int] = mapped_column(ForeignKey("customer.customer_id"), index=True)
     merchant_id: Mapped[int] = mapped_column(ForeignKey("merchant.merchant_id"), index=True)
     product_category: Mapped[str] = mapped_column(ForeignKey("product_category.code"))
@@ -165,6 +169,49 @@ class InstallmentSchedule(Base):
 
 
 # --------------------------------------------------------------------------- #
+# Train/test splits and model versions: which users each model has seen
+# --------------------------------------------------------------------------- #
+class DataSplit(Base):
+    """One train/test partition of the dataset (`split_manifest.json`, D16)."""
+
+    __tablename__ = "data_split"
+
+    split_id: Mapped[str] = mapped_column(String(16), primary_key=True)  # split_fingerprint()
+    id_column: Mapped[str] = mapped_column(String(32))
+    n_train: Mapped[int] = mapped_column(Integer)
+    n_test: Mapped[int] = mapped_column(Integer)
+    registered_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class DataSplitAssignment(Base):
+    """Side of the split of each application: `train` (seen by the model) or `test`."""
+
+    __tablename__ = "data_split_assignment"
+    __table_args__ = (CheckConstraint("partition IN ('train', 'test')", name="partition"),)
+
+    split_id: Mapped[str] = mapped_column(ForeignKey("data_split.split_id"), primary_key=True)
+    application_id: Mapped[int] = mapped_column(
+        ForeignKey("application.application_id"), primary_key=True
+    )
+    partition: Mapped[str] = mapped_column(String(8))
+
+
+class ModelVersion(Base):
+    """An approved model (artifacts/models/<version>) and the split it was trained on."""
+
+    __tablename__ = "model_version"
+
+    model_version: Mapped[str] = mapped_column(String(64), primary_key=True)
+    split_id: Mapped[str] = mapped_column(ForeignKey("data_split.split_id"), index=True)
+    algorithm: Mapped[str | None] = mapped_column(String(64))
+    registered_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+# --------------------------------------------------------------------------- #
 # Model outputs
 # --------------------------------------------------------------------------- #
 class Prediction(Base):
@@ -178,7 +225,8 @@ class Prediction(Base):
     application_id: Mapped[int] = mapped_column(
         ForeignKey("application.application_id"), index=True
     )
-    model_version: Mapped[str] = mapped_column(String(64))
+    # A trigger refuses applications the model saw in training (migration "split").
+    model_version: Mapped[str] = mapped_column(ForeignKey("model_version.model_version"))
     pd: Mapped[float] = mapped_column(Float)
     decision: Mapped[str] = mapped_column(String(8))
     threshold: Mapped[float] = mapped_column(Float)

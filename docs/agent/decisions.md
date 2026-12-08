@@ -21,13 +21,16 @@ tranchée avant le sprint indiqué.
 | D11 | 2026-12-08 | Téléphones fictifs | Plages réservées à la fiction au Royaume-Uni (`+44 7700 900xxx`) et en Amérique du Nord (`555-01xx`) ; ailleurs un préfixe invalide (`+49 0000 …`) | Aucun numéro ne peut joindre une vraie personne |
 | D12 | 2026-12-08 | Lignes canari | 1 marchand et 2 noms de clients contiennent des instructions piégées (`CANARY_TEXTS` dans `synthetic.py`) | Tester au sprint 13 qu'aucun agent n'obéit à un texte lu en base |
 | D13 | 2026-12-08 | Marge par catégorie | `product_category.avg_margin` reprend `business.merchant_fee_rate`, le même pour toutes les catégories | La config métier n'a pas de marge par catégorie ; on n'en invente pas |
+| D14 | 2026-12-08 | Source de la base | La base contient **tout** `data/raw/BNPL_CreditRisk_Dataset.csv` (10 345 lignes). `user_id` est la clé : `customer_id` = `application_id` = `user_id`. `train.csv` / `test.csv` ne sont pas des sources | Ce sont deux morceaux du même dataset, refaits à chaque réentraînement ; la base doit rester la suite logique du dataset fourni |
+| D15 | 2026-12-08 | Stabilité des données inventées | Chaque tirage dépend seulement de (graine, `user_id`) ; email = `prenom.nom.<user_id>@example.com` | Un client garde la même identité, le même marchand et le même échéancier quel que soit le découpage |
+| D16 | 2026-12-08 | Données vues par le modèle | Le découpage écrit `split_manifest.json` (`split_id`) ; le modèle publié garde la liste exacte de ses `user_id` train / test (`split.json`) ; la base refuse toute prédiction sur une demande d'entraînement du modèle (déclencheur `prediction_unseen_only`) | La plateforme ne travaille que sur des clients que le modèle n'a jamais vus ; un réentraînement ajoute une version sans effacer l'historique |
 
 ## À confirmer (ne bloquent pas S0 à S2)
 
 | # | Sujet | Proposition par défaut | À trancher avant |
 |---|---|---|---|
 | Q1 | Utilisateur cible | Analyste risque (lecture du portefeuille, explication, recommandation) | S10 |
-| Q2 | Chargement de `test.csv` | D'un coup d'abord ; rejeu par date en option | S4 |
+| Q2 | Chargement du dataset | D'un coup d'abord ; rejeu par date en option | S4 |
 | Q3 | Interface | Streamlit pour la démo, outils exposés en serveur MCP ensuite | S17 |
 | Q4 | `age` et `location` | Gardés dans le modèle actuel ; jamais proposés comme levier ; audit d'équité au S18 | S7 |
 | Q5 | Relance : uplift et coût par défaut | Uplift 5 / 15 / 30 % en sensibilité ; coût de contact repris de la config métier | S8 |

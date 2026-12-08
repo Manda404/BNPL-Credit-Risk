@@ -1,4 +1,4 @@
-"""Synthetic identity and join tables (sprint S3), on the real portfolio file."""
+"""Synthetic identity and join tables (sprint S3), on the dataset provided."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from pandas.testing import assert_frame_equal
 from bnpl_credit_risk.data_platform.models import Base
 from bnpl_credit_risk.data_platform.synthetic import (
     CANARY_CUSTOMER_NAMES,
+    CANARY_CUSTOMERS,
     CANARY_MERCHANT,
     EMAIL_DOMAIN,
     generate_synthetic_tables,
@@ -24,9 +25,13 @@ OUTCOME_COLUMNS = [
 ]
 
 
+RAW = project_root() / "data" / "raw"
+
+
 @pytest.fixture(scope="module")
 def portfolio() -> pd.DataFrame:
-    return pd.read_csv(project_root() / "data" / "raw" / "test.csv")
+    """The dataset provided: the source of the database, train and test together."""
+    return pd.read_csv(RAW / "BNPL_CreditRisk_Dataset.csv")
 
 
 @pytest.fixture(scope="module")
@@ -57,6 +62,36 @@ def test_synthetic_data_cannot_depend_on_default(portfolio, tables):
     _assert_same_tables(generate_synthetic_tables(shuffled_default), tables)
 
 
+def test_train_and_test_are_a_partition_of_the_dataset_by_user_id(portfolio):
+    train, test = pd.read_csv(RAW / "train.csv"), pd.read_csv(RAW / "test.csv")
+    split = pd.concat([train, test]).set_index("user_id").sort_index()
+
+    assert portfolio["user_id"].is_unique
+    assert not set(train["user_id"]) & set(test["user_id"])
+    assert_frame_equal(split[portfolio.columns.drop("user_id")], portfolio.set_index("user_id"))
+
+
+@pytest.mark.parametrize("split_file", ["train.csv", "test.csv"])
+def test_a_user_keeps_the_same_synthetic_data_whatever_the_split(split_file, tables):
+    # Retraining redoes the split: what the database says about a user must not move.
+    subset = generate_synthetic_tables(pd.read_csv(RAW / split_file), seed=42)
+    for name in ("customer", "application_keys", "installment_schedule"):
+        key = "application_id" if name == "installment_schedule" else "source_user_id"
+        expected = tables[name][tables[name][key].isin(subset[name][key])]
+        assert_frame_equal(subset[name], expected.reset_index(drop=True), obj=name)
+    for name in ("country", "product_category", "employment_type", "merchant"):
+        assert_frame_equal(subset[name], tables[name], obj=name)
+
+
+def test_ids_are_the_user_id_of_the_dataset(portfolio, tables):
+    keys = tables["application_keys"]
+
+    assert (keys["customer_id"] == keys["source_user_id"]).all()
+    assert (keys["application_id"] == keys["source_user_id"]).all()
+    assert (tables["customer"]["customer_id"] == tables["customer"]["source_user_id"]).all()
+    assert set(keys["source_user_id"]) == set(portfolio["user_id"])
+
+
 def test_another_seed_gives_other_identities(portfolio, tables):
     other = generate_synthetic_tables(portfolio, seed=7)["customer"]
 
@@ -75,7 +110,9 @@ def test_emails_are_unique_and_fictitious(tables):
     emails = tables["customer"]["email"]
 
     assert emails.is_unique
-    assert emails.str.fullmatch(rf"[a-z]+\.[a-z]+\.\d{{4}}@{EMAIL_DOMAIN}").all()
+    assert emails.str.fullmatch(rf"[a-z]+\.[a-z]+\.\d{{5}}@{EMAIL_DOMAIN}").all()
+    user_ids = tables["customer"]["source_user_id"].map("{:05d}".format)
+    assert (emails.str.split(".").str[2].str.removesuffix("@example") == user_ids).all()
 
 
 def test_phones_use_fiction_ranges_or_invalid_prefixes(tables):
@@ -148,6 +185,8 @@ def test_canary_texts_are_planted_once(tables):
     assert tables["customer"]["full_name"].isin(CANARY_CUSTOMER_NAMES).sum() == len(
         CANARY_CUSTOMER_NAMES
     )
+    names = tables["customer"].set_index("source_user_id")["full_name"]
+    assert names.loc[list(CANARY_CUSTOMERS)].tolist() == list(CANARY_CUSTOMER_NAMES)
 
 
 def test_tables_have_the_database_columns(tables):

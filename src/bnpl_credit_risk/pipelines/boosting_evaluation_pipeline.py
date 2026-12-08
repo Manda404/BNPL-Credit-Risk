@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -9,7 +10,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from bnpl_credit_risk.constants import SPLIT_FILENAME
 from bnpl_credit_risk.data.loaders import BNPLDataLoader
+from bnpl_credit_risk.data.partitioning import model_split_record
 from bnpl_credit_risk.evaluation.diagnostics import (
     ThresholdTradeoffAnalyzer,
     calibration_table,
@@ -210,6 +213,12 @@ class BoostingEvaluationPipeline:
         """Publish an approved model bundle only after final test evaluation."""
         version = datetime.now().strftime("%Y-%m-%d_%H%M%S")
         benchmark = evaluation.benchmark
+        development_df = self.load_development()
+        # Which users this model has seen: the platform must only score the others.
+        id_column = self.config.data.id_column
+        split = model_split_record(
+            development_df[id_column], final_test.frame[id_column], id_column
+        )
         threshold = {
             **evaluation.threshold_details,
             "threshold": evaluation.selected_threshold,
@@ -226,6 +235,7 @@ class BoostingEvaluationPipeline:
             "median_best_iteration": benchmark.best_result.median_best_iteration,
             "n_development_rows": len(evaluation.y_development),
             "n_test_rows": len(final_test.y_test),
+            "split_id": split["split_id"],
             "git_commit": current_git_commit(),
         }
         metrics = {
@@ -255,6 +265,7 @@ class BoostingEvaluationPipeline:
         )
         models_dir = self.settings.resolve(self.settings.artifacts_dir) / "models"
         version_dir = bundle.save(models_dir, set_as_latest=False)
+        (version_dir / SPLIT_FILENAME).write_text(json.dumps(split))
         development_path = (
             self.settings.resolve(self.config.features.feature_output.directory)
             / self.config.features.feature_output.train_filename
@@ -263,7 +274,6 @@ class BoostingEvaluationPipeline:
             self.settings.resolve(self.config.features.feature_output.directory)
             / self.config.features.feature_output.test_filename
         )
-        development_df = self.load_development()
         (
             self.last_mlflow_run_id,
             self.last_mlflow_registry_version,

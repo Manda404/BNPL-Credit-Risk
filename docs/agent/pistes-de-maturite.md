@@ -69,8 +69,7 @@ que personne n'a encore eu le temps de faire défaut.
 
 ### Simulation dans ce projet
 
-On rejoue `test.csv` par `transaction_date` (5 semaines, du 25/11 au
-31/12/2024) et on révèle `default_flag` avec un délai. On peut ainsi montrer la
+On rejoue les demandes par `transaction_date` (du 01/01/2023 au 31/12/2024) et on révèle `default_flag` avec un délai. On peut ainsi montrer la
 boucle complète sans attendre de vraies données.
 
 ---

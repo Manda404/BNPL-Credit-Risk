@@ -40,9 +40,9 @@ façon étoile (ex. `v_portfolio` : une ligne par demande, avec pays, catégorie
 marchand et PD déjà joints). On garde ainsi l'intégrité de la base et la
 simplicité des requêtes pour l'agent SQL, sans dupliquer les données.
 
-## 2. Les 15 tables
+## 2. Les 18 tables
 
-Elles sont regroupées en 7 domaines, avec les mêmes couleurs que l'image.
+Elles sont regroupées en 8 domaines, avec les mêmes couleurs que l'image.
 
 | Domaine | Table | Une ligne = | Clé primaire | Lignes prévues après S3-S4 |
 |---|---|---|---|---|
@@ -50,21 +50,31 @@ Elles sont regroupées en 7 domaines, avec les mêmes couleurs que l'image.
 | | `product_category` | une catégorie de produit | `code` (ex. `Electronics`) | 5 |
 | | `employment_type` | un type d'emploi | `code` (ex. `Salaried`) | 4 |
 | | `merchant` | un marchand fictif | `merchant_id` | 31 (30 + 1 ligne canari) |
-| Client | `customer` | un client (identité synthétique : email, nom, téléphone…) | `customer_id` | 1 038 |
-| | `customer_profile` | le profil d'un client au moment de sa demande | `customer_id` | 1 038 |
-| Demande | `application` | une demande BNPL (achat en plusieurs fois) | `application_id` | 1 038 |
-| | `installment_schedule` | une échéance d'un prêt | `application_id` + `installment_number` | 7 734 |
-| Après l'octroi | `loan_outcome` | ce qui est arrivé au prêt (défaut, retards) | `application_id` | 1 038 |
+| Client | `customer` | un client (identité synthétique : email, nom, téléphone…) | `customer_id` (= `user_id`) | 10 345 |
+| | `customer_profile` | le profil d'un client au moment de sa demande | `customer_id` (= `user_id`) | 10 345 |
+| Demande | `application` | une demande BNPL (achat en plusieurs fois) | `application_id` (= `user_id`) | 10 345 |
+| | `installment_schedule` | une échéance d'un prêt | `application_id` + `installment_number` | 77 355 |
+| Après l'octroi | `loan_outcome` | ce qui est arrivé au prêt (défaut, retards) | `application_id` (= `user_id`) | 10 345 |
 | Sorties du modèle | `prediction` | un score calculé par une version du modèle | `prediction_id` | 0 au départ, remplie au sprint 6 |
 | | `explanation` | un motif d'une prédiction, pour une méthode | `prediction_id` + `method` + `rank` | 0 au départ, remplie au sprint 7 |
 | Campagnes | `campaign` | une campagne de relance ou de réactivation | `campaign_id` | 0 au départ |
 | | `campaign_target` | un prêt ciblé par une campagne, relancé ou témoin | `campaign_id` + `application_id` | 0 au départ |
 | | `contact_history` | un contact avec un client | `contact_id` | 0 au départ |
+| Découpage et versions | `data_split` | un découpage train / test du dataset (`split_manifest.json`) | `split_id` (empreinte) | 1 par découpage enregistré |
+| | `data_split_assignment` | le côté (`train` ou `test`) d'une demande dans un découpage | `split_id` + `application_id` | 10 345 par découpage |
+| | `model_version` | un modèle approuvé et le découpage sur lequel il a été entraîné | `model_version` | 1 par modèle publié |
 | Journal | `audit_log` | une action d'un utilisateur ou d'un agent | `event_id` | 0 au départ |
 
-7 734 échéances = la somme des mensualités des 1 038 prêts (3, 6, 9 ou 12 chacun).
+77 355 échéances = la somme des mensualités des 10 345 prêts (3, 6, 9 ou 12 chacun).
 
-## 3. Les 16 liens entre tables
+**Lien avec le dataset fourni** : la base contient les 10 345 lignes de
+`data/raw/BNPL_CreditRisk_Dataset.csv`, et `user_id` est la clé partout
+(`customer.source_user_id`, `customer_id` et `application_id` valent `user_id`).
+Les informations inventées ne dépendent que du `user_id`, pas du découpage
+train/test, qui est refait à chaque réentraînement. Pour retrouver une ligne du
+dataset dans la base : `WHERE application_id = <user_id>`.
+
+## 3. Les 20 liens entre tables
 
 Une flèche va de la table qui porte la clé étrangère vers la table référencée.
 « Plusieurs → un » : plusieurs lignes à gauche peuvent pointer vers la même ligne
@@ -88,6 +98,10 @@ Une flèche va de la table qui porte la clé étrangère vers la table référen
 | `campaign_target` | `application` | `application_id` | plusieurs → un | un prêt peut être ciblé par plusieurs campagnes |
 | `contact_history` | `customer` | `customer_id` | plusieurs → un | qui a été contacté |
 | `contact_history` | `campaign` | `campaign_id` (optionnel) | plusieurs → un | dans le cadre de quelle campagne |
+| `data_split_assignment` | `data_split` | `split_id` | plusieurs → un | les demandes d'un découpage |
+| `data_split_assignment` | `application` | `application_id` | plusieurs → un | une demande peut être en train dans un découpage, en test dans un autre |
+| `model_version` | `data_split` | `split_id` | plusieurs → un | sur quel découpage le modèle a été entraîné |
+| `prediction` | `model_version` | `model_version` | plusieurs → un | quel modèle a produit le score |
 
 `audit_log` n'a volontairement aucun lien : le journal doit pouvoir tout
 enregistrer, même une question sur un client qui n'existe pas.
@@ -103,12 +117,41 @@ enregistrer, même une question sur un client qui n'existe pas.
 | **Valeurs fermées** | Contraintes sur `decision` (`approve` / `reject` / `review`), `channel` (`email` / `sms` / `app`), `arm` (`treated` / `control`), `campaign_type`, `status`. |
 | **Montants cohérents** | `purchase_amount > 0`, `bnpl_installments > 0`. |
 | **Pas de doublon** | Email unique, nom de marchand unique, `source_user_id` unique (un client par `user_id` du CSV). |
-| **Traçabilité du modèle** | Chaque `prediction` porte `model_version` et `threshold`. |
+| **Traçabilité du modèle** | Chaque `prediction` porte `model_version` (clé étrangère vers `model_version`) et `threshold`. |
+| **Le modèle ne score que ce qu'il n'a jamais vu** | Déclencheur `prediction_unseen_only` : une prédiction est refusée si la demande était du côté `train` du découpage de ce modèle. Les demandes du côté `test`, ou arrivées après le découpage, sont acceptées. Voir section 5. |
 
 Toutes les contraintes ont un nom explicite (`pk_…`, `fk_…`, `ck_…`, `uq_…`,
 `ix_…`), pour des migrations stables et des messages d'erreur lisibles.
 
-## 5. Rôles et droits
+## 5. Train, test et plateforme : ce que le modèle a vu
+
+Le modèle apprend sur les clients du côté **train** et la plateforme ne
+travaille que sur ceux qu'il **n'a jamais vus** (côté test, ou nouveaux clients).
+Interroger le modèle sur un client d'entraînement n'apporte rien : il connaît
+déjà la réponse.
+
+La chaîne qui garantit ça :
+
+| Étape | Ce qui est enregistré | Où |
+|---|---|---|
+| 1. Découpage (notebook 01, `DataSplitPipeline`) | `split_id` = empreinte des `user_id` de chaque côté, et les tailles | `data/raw/split_manifest.json`, à côté de `train.csv` / `test.csv` (et dans `data/processed/` pour les features) |
+| 2. Publication du modèle (notebook 06) | `split_id` et la **liste exacte** des `user_id` vus en train et en test | `artifacts/models/<version>/split.json`, et `split_id` dans `metadata.json` |
+| 3. Chargement en base (sprint 4) | le découpage et le côté de chaque demande, la version du modèle | `data_split`, `data_split_assignment`, `model_version` |
+| 4. Scoring (sprint 6) | toute prédiction sur une demande d'entraînement est **refusée par la base** | déclencheur `prediction_unseen_only` |
+
+**Un réentraînement ne casse rien.** Un nouveau découpage donne un nouveau
+`split_id` et le nouveau modèle a sa propre ligne dans `model_version`. Les
+anciens découpages restent en base : on sait toujours quels clients la v1 a vus,
+même après la v2. L'empreinte ne dépend pas de l'ordre des lignes, et un seul
+client qui change de côté la change.
+
+**Le modèle approuvé actuel** (`2026-08-28_131115`) a été publié avant ce
+mécanisme : il n'a pas de `split.json`. Ses chiffres (9 310 / 1 035 lignes) ne
+correspondent même pas aux fichiers actuels (9 307 / 1 038). On ne peut donc pas
+savoir quels clients il a vus. Il faudra le republier (notebooks 05-06) avant de
+le brancher sur la plateforme.
+
+## 6. Rôles et droits
 
 | Rôle | Usage | Droits |
 |---|---|---|
@@ -118,7 +161,7 @@ Toutes les contraintes ont un nom explicite (`pk_…`, `fk_…`, `ck_…`, `uq_�
 Les tests vérifient que `agent_readonly` ne peut ni créer de table, ni lire
 `customer`, ni écrire dans `audit_log`.
 
-## 6. Exemple : de l'email au risque
+## 7. Exemple : de l'email au risque
 
 Pour répondre à « ce client est-il à risque, et pourquoi ? », les jointures
 suivent les flèches de l'image :
@@ -132,7 +175,7 @@ customer (email) ──► application ──► prediction ──► explanatio
 
 D'autres exemples de requêtes sont dans [README.md](README.md), section 4.6.
 
-## 7. Faire évoluer la base
+## 8. Faire évoluer la base
 
 1. Modifier `src/bnpl_credit_risk/data_platform/models.py`.
 2. Générer la migration : `poetry run alembic revision --autogenerate -m "…"`,

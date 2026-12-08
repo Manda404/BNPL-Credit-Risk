@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import json
+
 import pandas as pd
 import pytest
 
 from bnpl_credit_risk.data.partitioning import (
+    SPLIT_MANIFEST_FILENAME,
+    model_split_record,
     save_train_test_csv,
+    split_fingerprint,
     stratified_train_test_split,
 )
 from bnpl_credit_risk.exceptions import ConfigError, DataValidationError
@@ -73,3 +78,62 @@ def test_save_train_test_csv_rejects_nested_filename(sample_df, tmp_path):
             output_dir=tmp_path,
             train_filename="nested/train.csv",
         )
+
+
+def test_split_fingerprint_ignores_order_but_not_sides():
+    reference = split_fingerprint([1, 2, 3], [4, 5])
+
+    assert split_fingerprint([3, 1, 2], [5, 4]) == reference
+    assert split_fingerprint([1, 2], [3, 4, 5]) != reference  # user 3 moved to test
+    assert split_fingerprint([1, 2, 3, 4, 5], []) != reference
+
+
+def test_saving_a_split_writes_its_manifest(sample_df, tmp_path):
+    split = stratified_train_test_split(sample_df, target_column="default_flag")
+
+    paths = save_train_test_csv(split.train, split.test, output_dir=tmp_path)
+
+    manifest = json.loads((tmp_path / SPLIT_MANIFEST_FILENAME).read_text())
+    assert paths.manifest_path == tmp_path / SPLIT_MANIFEST_FILENAME
+    assert manifest["split_id"] == paths.split_id
+    assert manifest["split_id"] == split_fingerprint(split.train["user_id"], split.test["user_id"])
+    assert (manifest["n_train"], manifest["n_test"]) == (180, 20)
+    assert manifest["id_column"] == "user_id"
+
+
+def test_same_split_saved_twice_keeps_its_id(sample_df, tmp_path):
+    split = stratified_train_test_split(sample_df, target_column="default_flag")
+
+    first = save_train_test_csv(split.train, split.test, output_dir=tmp_path / "a")
+    again = save_train_test_csv(
+        split.train.sample(frac=1, random_state=1), split.test, output_dir=tmp_path / "b"
+    )
+
+    assert first.split_id == again.split_id
+
+
+def test_no_manifest_without_id_column(sample_df, tmp_path):
+    split = stratified_train_test_split(sample_df, target_column="default_flag")
+
+    paths = save_train_test_csv(
+        split.train.drop(columns="user_id"), split.test.drop(columns="user_id"), output_dir=tmp_path
+    )
+
+    assert paths.manifest_path is None and paths.split_id is None
+    assert not (tmp_path / SPLIT_MANIFEST_FILENAME).exists()
+
+
+def test_model_split_record_lists_the_users_seen():
+    record = model_split_record([3, 1], [2], "user_id")
+
+    assert record == {
+        "split_id": split_fingerprint([1, 3], [2]),
+        "id_column": "user_id",
+        "train_ids": [1, 3],
+        "test_ids": [2],
+    }
+
+
+def test_model_split_record_refuses_a_user_on_both_sides():
+    with pytest.raises(DataValidationError, match="both in training and test"):
+        model_split_record([1, 2], [2, 3], "user_id")

@@ -31,6 +31,7 @@ DOMAINS = {
     "application": ("Demande (connu au moment de la décision)", "#e4f4e6", "#3d8b4f"),
     "outcome": ("Après l'octroi : jamais lu par le scoring", "#fde8e4", "#c0472f"),
     "model": ("Sorties du modèle", "#efe7f8", "#7651a8"),
+    "split": ("Découpage train / test et versions du modèle", "#fdf3dc", "#b7860b"),
     "campaign": ("Campagnes et actions", "#e2f3f3", "#2f8a8a"),
     "audit": ("Journal", "#f1f1f1", "#777777"),
 }
@@ -41,17 +42,20 @@ LAYOUT = {
     "customer_profile": (1, 0, "customer"),
     "customer": (2, 0, "customer"),
     "country": (3, 0, "reference"),
-    "product_category": (4, 0, "reference"),
+    "merchant": (4, 0, "reference"),
+    "product_category": (5, 0, "reference"),
     "contact_history": (0, 1, "campaign"),
     "campaign_target": (1, 1, "campaign"),
     "application": (2, 1, "application"),
-    "merchant": (3, 1, "reference"),
-    "audit_log": (4, 1, "audit"),
+    "data_split_assignment": (3, 1, "split"),
+    "data_split": (4, 1, "split"),
+    "audit_log": (5, 1, "audit"),
     "campaign": (0, 2, "campaign"),
     "installment_schedule": (1, 2, "application"),
     "loan_outcome": (2, 2, "outcome"),
-    "prediction": (3, 2, "model"),
-    "explanation": (4, 2, "model"),
+    "explanation": (3, 2, "model"),
+    "prediction": (4, 2, "model"),
+    "model_version": (5, 2, "split"),
 }
 
 BOX_WIDTH = 4.7
@@ -106,7 +110,8 @@ def render(output: Path = DEFAULT_OUTPUT) -> Path:
         y_top = row_top[row] - (row_heights[row] - height) / 2
         boxes[name] = ((x + BOX_WIDTH / 2, y_top - height / 2), (BOX_WIDTH, height))
 
-    width = 5 * BOX_WIDTH + 4 * COLUMN_GAP
+    n_cols = max(col for col, _, _ in LAYOUT.values()) + 1
+    width = n_cols * BOX_WIDTH + (n_cols - 1) * COLUMN_GAP
     total_height = sum(row_heights) + ROW_GAP * (n_rows - 1)
     fig, ax = plt.subplots(figsize=(width * 0.95, (total_height + 3.2) * 0.95))
     ax.set_xlim(-0.5, width + 0.5)

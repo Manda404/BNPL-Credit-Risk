@@ -37,6 +37,9 @@ EXPECTED_TABLES = {
     "campaign_target",
     "contact_history",
     "audit_log",
+    "data_split",
+    "data_split_assignment",
+    "model_version",
 }
 
 
@@ -154,3 +157,61 @@ def test_business_rules_are_enforced_by_the_schema(
         assert constraint in str(error.value)
     finally:
         engine.dispose()
+
+
+GUARD_ROWS = f"""
+INSERT INTO {SCHEMA}.country VALUES ('DE', 'Germany', 'EUR', 'Europe/Berlin');
+INSERT INTO {SCHEMA}.product_category VALUES ('Home', 'Home', NULL);
+INSERT INTO {SCHEMA}.merchant VALUES (1, 'Hearthly', 'Home', 'DE');
+INSERT INTO {SCHEMA}.customer
+SELECT u, u, 'user' || u || '@example.com', 'Name', '+49 0000 000000', 'Berlin', 'DE',
+       DATE '2023-01-01', 'email'
+FROM generate_series(1, 3) AS u;
+INSERT INTO {SCHEMA}.application
+SELECT u, u, 1, 'Home', 100, 3, 0.2, DATE '2024-06-01' FROM generate_series(1, 3) AS u;
+INSERT INTO {SCHEMA}.data_split (split_id, id_column, n_train, n_test)
+VALUES ('s1', 'user_id', 1, 1);
+INSERT INTO {SCHEMA}.data_split_assignment VALUES ('s1', 1, 'train'), ('s1', 2, 'test');
+INSERT INTO {SCHEMA}.model_version (model_version, split_id) VALUES ('v1', 's1');
+"""
+
+
+@pytest.fixture
+def guarded_db(migrated_db: str) -> Iterator[Engine]:
+    """Users 1 (train), 2 (test) and 3 (arrived after the split) for model v1."""
+    engine = create_db_engine(migrated_db)
+    with engine.begin() as connection:
+        connection.execute(text(GUARD_ROWS))
+    yield engine
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                f"TRUNCATE {SCHEMA}.prediction, {SCHEMA}.model_version, "
+                f"{SCHEMA}.data_split_assignment, {SCHEMA}.data_split, {SCHEMA}.application, "
+                f"{SCHEMA}.customer, {SCHEMA}.merchant, {SCHEMA}.product_category, "
+                f"{SCHEMA}.country CASCADE"
+            )
+        )
+    engine.dispose()
+
+
+def _predict(engine: Engine, application_id: int) -> None:
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                f"INSERT INTO {SCHEMA}.prediction"
+                " (application_id, model_version, pd, decision, threshold)"
+                " VALUES (:application_id, 'v1', 0.2, 'approve', 0.5)"
+            ),
+            {"application_id": application_id},
+        )
+
+
+@pytest.mark.parametrize("application_id", [2, 3], ids=["test-side", "after-the-split"])
+def test_model_scores_applications_it_has_never_seen(guarded_db: Engine, application_id) -> None:
+    _predict(guarded_db, application_id)
+
+
+def test_model_cannot_score_an_application_it_was_trained_on(guarded_db: Engine) -> None:
+    with pytest.raises(IntegrityError, match="application 1 was used to train model v1"):
+        _predict(guarded_db, 1)

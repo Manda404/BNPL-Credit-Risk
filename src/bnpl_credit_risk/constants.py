@@ -45,5 +45,6 @@ THRESHOLD_FILENAME = "threshold.json"
 FEATURE_SCHEMA_FILENAME = "feature_schema.json"
 MODEL_CARD_FILENAME = "model_card.md"
 LATEST_POINTER_FILENAME = "latest.json"
+SPLIT_FILENAME = "split.json"  # user ids the model was trained and tested on
 
 SCHEMA_VERSION = "1.0"
