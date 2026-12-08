@@ -372,6 +372,7 @@ class MLflowTracker:
             mlflow.log_artifact(str(project_root() / name), artifact_path="environment")
 
     def _configure(self, mlflow: Any) -> None:
+        self.config.training.mlflow.path.mkdir(parents=True, exist_ok=True)
         mlflow.set_tracking_uri(self.config.training.mlflow.tracking_uri)
         name = self.config.training.mlflow.experiment_name
         exp = mlflow.get_experiment_by_name(name)

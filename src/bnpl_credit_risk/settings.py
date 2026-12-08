@@ -13,6 +13,7 @@ into source.
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
@@ -243,8 +244,7 @@ class MLflowUIConfig(BaseModel):
 
 class MLflowRunConfig(BaseModel):
     enabled: bool
-    tracking_uri: str
-    artifact_uri: str
+    directory: str = "mlruns"  # relative to the project root
     experiment_name: str
     registered_model_name: str
     champion_alias: str
@@ -252,6 +252,26 @@ class MLflowRunConfig(BaseModel):
     log_dataset_artifacts: bool = True
     log_model: bool = True
     ui: MLflowUIConfig
+
+    @property
+    def path(self) -> Path:
+        """Project-local MLflow store, the same whatever the working directory."""
+        directory = Path(self.directory)
+        return directory if directory.is_absolute() else project_root() / directory
+
+    @property
+    def remote_uri(self) -> str | None:
+        """Explicit opt-in to a central server (e.g. Databricks) via MLFLOW_TRACKING_URI."""
+        return os.environ.get("MLFLOW_TRACKING_URI") or None
+
+    @property
+    def tracking_uri(self) -> str:
+        return self.remote_uri or f"sqlite:///{self.path / 'mlflow.db'}"
+
+    @property
+    def artifact_uri(self) -> str | None:
+        # A remote server chooses its own artifact store.
+        return None if self.remote_uri else (self.path / "artifacts").as_uri()
 
 
 class CostMatrixConfig(BaseModel):

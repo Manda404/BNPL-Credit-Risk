@@ -2,10 +2,9 @@
 
 mlflow:
   enabled: true
-  # Shared platform used by all local ML projects. Nothing is written to this
-  # repository's own directory.
-  tracking_uri: "sqlite:////Users/surelmanda/.mlflow/mlflow.db"
-  artifact_uri: "file:///Users/surelmanda/.mlflow/artifacts"
+  # Runs, artifacts and the model registry live inside this project, under
+  # <project>/mlruns (ignored by Git): mlruns/mlflow.db and mlruns/artifacts.
+  directory: mlruns
   experiment_name: bnpl_credit_risk
   registered_model_name: bnpl_credit_risk_default_model
   champion_alias: champion
@@ -14,7 +13,7 @@ mlflow:
   log_model: true
   ui:
     host: "127.0.0.1"
-    port: 5000
+    port: 5010 # own port: never reuse another project's MLflow server
     workers: 1
     startup_timeout_seconds: 15
 

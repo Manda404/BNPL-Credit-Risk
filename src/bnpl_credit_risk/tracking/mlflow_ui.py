@@ -1,4 +1,4 @@
-"""Start the shared MLflow UI from a notebook and expose a clickable link."""
+"""Start this project's MLflow UI from a notebook and expose a clickable link."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ class MLflowUIHandle:
         status = "started by this notebook" if self.started_by_notebook else "already running"
         return (
             '<div style="padding:10px 12px;border-left:4px solid #0194E2;">'
-            f"<strong>MLflow central — {html.escape(self.experiment_name)}</strong><br>"
+            f"<strong>MLflow — {html.escape(self.experiment_name)}</strong><br>"
             f'<a href="{html.escape(self.experiment_url)}" target="_blank" '
             'rel="noopener noreferrer">Open the experiment in MLflow ↗</a>'
             f"<br><small>MLflow {html.escape(self.mlflow_version)} · "
@@ -49,13 +49,15 @@ class MLflowUIHandle:
 
 
 def launch_mlflow_ui(config: ProjectConfig) -> MLflowUIHandle:
-    """Start the shared local MLflow server once and return its experiment link."""
+    """Start this project's MLflow server once and return its experiment link."""
     mlflow_config = config.training.mlflow
     ui_config = mlflow_config.ui
-    base_url = f"http://{ui_config.host}:{ui_config.port}"
+    base_url = mlflow_config.remote_uri or f"http://{ui_config.host}:{ui_config.port}"
     process: subprocess.Popen[bytes] | None = None
 
-    if not _server_is_ready(base_url):
+    # With MLFLOW_TRACKING_URI the central server is used as is; never start a local one.
+    if mlflow_config.remote_uri is None and not _server_is_ready(base_url):
+        mlflow_config.path.mkdir(parents=True, exist_ok=True)
         command = [
             sys.executable,
             "-m",
@@ -64,7 +66,7 @@ def launch_mlflow_ui(config: ProjectConfig) -> MLflowUIHandle:
             "--backend-store-uri",
             mlflow_config.tracking_uri,
             "--default-artifact-root",
-            mlflow_config.artifact_uri,
+            str(mlflow_config.artifact_uri),
             "--host",
             ui_config.host,
             "--port",
