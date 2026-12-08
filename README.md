@@ -119,6 +119,7 @@ The notebooks call reusable Python classes from `src/bnpl_credit_risk/`. Model l
 | [06 — Model evaluation](notebooks/06_model_evaluation.ipynb) | Evaluate the selected model, choose a threshold and publish | Approved inference artifact |
 | [07 — Batch inference](notebooks/07_batch_inference.ipynb) | Score the labeled test partition | `data/output/submission.csv` with 11 columns |
 | [08 — Real-time inference](notebooks/08_realtime_inference.ipynb) | Check the environment, launch the API and test HTTP requests | Two accepted requests, two validation errors and API/batch parity checks |
+| [09 — Business value](notebooks/09_business_value.ipynb) | Turn the frozen policy's test decisions into a P&L: profit by strategy, losses avoided, bootstrap risk, sensitivity to `configs/business.yaml` and yearly model ROI | Profit, risk and ROI analysis |
 
 Notebook 08 starts a local server with `poetry run bnpl-api`, supplies a temporary API key and includes a shutdown cell. Run it step by step; stop any existing server on port 8000 before launching another one.
 

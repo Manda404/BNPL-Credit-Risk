@@ -1,0 +1,24 @@
+# Unit economics of one BNPL loan, used by notebook 09 to turn model decisions
+# into money. Amounts are in the currency of purchase_amount.
+#
+# Every value below is an assumption, chosen in the range public BNPL providers
+# report. Replace them with the finance team's figures before quoting results;
+# notebook 09 shows how sensitive the conclusions are to each of them.
+
+currency: "$"
+
+# Revenue
+merchant_fee_rate: 0.04 # merchant discount kept on every financed purchase, even if the customer defaults
+customer_apr: 0.20 # yearly interest on plans longer than interest_free_installments
+interest_free_installments: 3 # "pay in 3" is free for the customer
+
+# Costs
+cost_of_funds_apr: 0.06 # yearly cost of the capital lent while the plan is outstanding
+loss_given_default: 0.75 # share of the outstanding balance lost after collections
+operating_cost_per_loan: 5.0 # underwriting, payment processing and servicing per approved loan
+
+# Model return on investment
+model_annual_cost: 60000.0 # build, run and monitoring cost of the scoring model per year
+
+# Uncertainty
+bootstrap_samples: 2000

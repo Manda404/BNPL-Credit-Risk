@@ -1,11 +1,15 @@
 """Model-independent feature screening on a labeled development partition."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+from loguru import logger
 from scipy.stats import chi2_contingency, ks_2samp, mannwhitneyu
 from sklearn.metrics import mutual_info_score
+
+from bnpl_credit_risk.features.selected_features import SelectedFeatures, now_timestamp
 
 
 @dataclass(frozen=True)
@@ -64,11 +68,67 @@ class StatisticalFeatureSelection:
             key=lambda values: values.abs(),
             ascending=False,
         )
+        log = logger.bind(pipeline="features.statistical_selection")
+        decisions = screening["decision"].value_counts()
+        log.info(
+            "Screening rows={} candidates={} decisions={}",
+            len(train),
+            len(screening),
+            decisions.to_dict(),
+        )
+        log.info(
+            "Calendar windows={} redundant_pairs(|rho|>={})={}",
+            list(stability.columns),
+            self.redundancy_threshold,
+            len(pairs),
+        )
+        for (feature_a, feature_b), rho in pairs.items():
+            log.warning("Redundant pair {} ~ {} spearman={:.4f}", feature_a, feature_b, rho)
         return StatisticalSelectionResult(
             screening.sort_values("target_information", ascending=False),
             stability,
             correlations,
             pairs.to_frame(),
+        )
+
+    def select(
+        self,
+        result: StatisticalSelectionResult,
+        engineered_features: Iterable[str],
+        *,
+        risk_scope: str,
+        source: str = "",
+    ) -> SelectedFeatures:
+        """Keep shortlisted raw features; engineered ones are not sent to API v1.
+
+        Order follows the screening ranking (strongest target information first).
+        Every rejected candidate is listed with its reason.
+        """
+        engineered = set(engineered_features)
+        excluded: dict[str, str] = {}
+        kept: list[str] = []
+        for name, decision in result.screening["decision"].items():
+            if decision != "Shortlist":
+                excluded[str(name)] = str(decision)
+            elif name in engineered:
+                excluded[str(name)] = "Shortlist, but engineered: API v1 receives raw fields only"
+            else:
+                kept.append(str(name))
+        log = logger.bind(pipeline="features.statistical_selection")
+        log.info("Selected {} features: {}", len(kept), kept)
+        log.info("Excluded {} features: {}", len(excluded), list(excluded))
+        return SelectedFeatures(
+            numeric_features=tuple(n for n in kept if n in self.numeric_features),
+            categorical_features=tuple(n for n in kept if n in self.categorical_features),
+            target_column=self.target_column,
+            risk_scope=risk_scope,
+            excluded=excluded,
+            rule=(
+                f"decision == Shortlist (coverage >= 0.90, BH q <= {self.alpha}, "
+                f"target information >= {self.minimum_information}) and not engineered"
+            ),
+            source=source,
+            generated_at=now_timestamp(),
         )
 
     def _screen(self, df: pd.DataFrame) -> pd.DataFrame:

@@ -45,3 +45,29 @@ def test_plot_split_target_distribution_rejects_missing_target(sample_df):
             split.test,
             target_column="default_flag",
         )
+
+
+def test_date_coverage_finds_periods_around_a_gap():
+    import pandas as pd
+
+    from bnpl_credit_risk.visualization.date_coverage import (
+        observed_periods,
+        period_summary,
+        plot_daily_applications,
+    )
+
+    dates = pd.Series(
+        [*pd.date_range("2023-01-01", "2023-01-31"), *pd.date_range("2023-04-01", "2023-04-30")]
+    )
+    df = pd.DataFrame({"transaction_date": dates, "default_flag": [0, 1] * 30 + [1]})
+
+    periods = observed_periods(df["transaction_date"])
+    summary = period_summary(df, "transaction_date", "default_flag")
+
+    assert periods == [
+        (pd.Timestamp("2023-01-01"), pd.Timestamp("2023-01-31")),
+        (pd.Timestamp("2023-04-01"), pd.Timestamp("2023-04-30")),
+    ]
+    assert summary["applications"].tolist() == [31, 30]
+    assert summary["empty_days_after"].tolist() == [59, 0]
+    assert plot_daily_applications(df, "transaction_date").axes

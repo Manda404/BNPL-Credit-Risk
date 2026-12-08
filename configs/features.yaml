@@ -87,6 +87,9 @@ feature_output:
   train_filename: train_features.csv
   test_filename: test_features.csv
 
+# Feature set chosen by notebook 04 (statistical selection) and used by notebook 05.
+selected_features_file: configs/selected_features.yaml
+
 # Columns never fed to the model regardless of scope (identifiers / dates / target).
 always_excluded_columns:
   - user_id

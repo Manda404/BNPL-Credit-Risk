@@ -29,7 +29,7 @@ calibration:
 
 cross_validation:
   enabled: true
-  n_splits: 5
+  n_splits: 3
   shuffle: true
   early_stopping_rounds: 50
 

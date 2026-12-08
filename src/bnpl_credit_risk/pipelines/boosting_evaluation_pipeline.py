@@ -16,7 +16,12 @@ from bnpl_credit_risk.evaluation.diagnostics import (
     evaluation_summary,
     lift_and_gains_table,
 )
+from bnpl_credit_risk.evaluation.test_contract import TestContractResult, TestSetContract
 from bnpl_credit_risk.evaluation.thresholding import ThresholdSelector
+from bnpl_credit_risk.features.selected_features import (
+    load_selected_features,
+    selected_features_path,
+)
 from bnpl_credit_risk.models.boosting import (
     BoostingBenchmarkResult,
     ShapExplanation,
@@ -139,22 +144,42 @@ class BoostingEvaluationPipeline:
             oof_probability=probability,
         )
 
-    def evaluate_test(
+    def check_test(
         self,
         evaluation: BoostingEvaluationResult,
-    ) -> FinalTestEvaluation:
-        """Open the reserved test once, after model and threshold are frozen."""
+        development_df: pd.DataFrame | None = None,
+    ) -> TestContractResult:
+        """Check the reserved test data against the frozen model; no prediction is made."""
         feature_directory = self.settings.resolve(self.config.features.feature_output.directory)
         test_path = feature_directory / self.config.features.feature_output.test_filename
         if not test_path.exists():
             raise FileNotFoundError(f"Missing test features: {test_path}")
         test_df = BNPLDataLoader(self.settings, self.config.data).load_raw(test_path)
+        if development_df is None:
+            development_df = self.load_development()
+        selected = (
+            load_selected_features(self.settings, self.config)
+            if selected_features_path(self.settings, self.config).exists()
+            else None
+        )
+        return TestSetContract(self.config.data).check(
+            test_df, evaluation.benchmark.selected_model, development_df, selected
+        )
+
+    def evaluate_test(
+        self,
+        evaluation: BoostingEvaluationResult,
+        contract: TestContractResult | None = None,
+    ) -> FinalTestEvaluation:
+        """Open the reserved test once, after model and threshold are frozen.
+
+        The test contract runs first; any FAIL blocks the evaluation.
+        """
+        if contract is None:
+            contract = self.check_test(evaluation)
+        contract.raise_for_failures()
+        test_df = contract.test_df
         target = self.config.data.target_column
-        missing = [
-            feature for feature in evaluation.benchmark.feature_names if feature not in test_df
-        ]
-        if missing:
-            raise KeyError(f"Test dataset is missing model features: {missing}")
         y_test = test_df[target].astype(int).to_numpy()
         probability = evaluation.benchmark.selected_model.predict_default_probability(test_df)
         prediction = (probability >= evaluation.selected_threshold).astype(int)

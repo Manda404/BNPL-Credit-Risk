@@ -168,6 +168,8 @@ class FeaturesConfig(BaseModel):
     categorical_features: list[str]
     behavioral_numeric_features: list[str]
     behavioral_categorical_features: list[str]
+    # Written by notebook 04, read by the boosting trainers of notebook 05.
+    selected_features_file: str = "configs/selected_features.yaml"
 
 
 # --------------------------------------------------------------------------- #
@@ -336,6 +338,21 @@ class InferenceConfig(BaseModel):
 
 
 # --------------------------------------------------------------------------- #
+# configs/business.yaml
+# --------------------------------------------------------------------------- #
+class BusinessConfig(BaseModel):
+    currency: str
+    merchant_fee_rate: float = Field(ge=0)
+    customer_apr: float = Field(ge=0)
+    interest_free_installments: int = Field(ge=1)
+    cost_of_funds_apr: float = Field(ge=0)
+    loss_given_default: float = Field(ge=0, le=1)
+    operating_cost_per_loan: float = Field(ge=0)
+    model_annual_cost: float = Field(ge=0)
+    bootstrap_samples: int = Field(gt=0)
+
+
+# --------------------------------------------------------------------------- #
 # configs/logging.yaml
 # --------------------------------------------------------------------------- #
 class ConsoleSinkConfig(BaseModel):
@@ -369,6 +386,7 @@ class ProjectConfig(BaseModel):
     data_split: StratifiedDataSplitConfig
     inference: InferenceConfig
     logging: LoggingConfig
+    business: BusinessConfig
 
     model_config = {"protected_namespaces": ()}
 
@@ -417,6 +435,7 @@ def load_config(
         _load_yaml(inference_config_path or (config_dir / "inference.yaml"))
     )
     logging_cfg = LoggingConfig.model_validate(_load_yaml(config_dir / "logging.yaml"))
+    business = BusinessConfig.model_validate(_load_yaml(config_dir / "business.yaml"))
 
     if model.risk_scope not in RISK_SCOPES:
         raise ConfigError(f"Unknown risk_scope '{model.risk_scope}', expected one of {RISK_SCOPES}")
@@ -436,4 +455,5 @@ def load_config(
         data_split=data_split,
         inference=inference,
         logging=logging_cfg,
+        business=business,
     )

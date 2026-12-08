@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import pandas as pd
+from loguru import logger
 
 from bnpl_credit_risk.data.partitioning import SavedSplitPaths, save_train_test_csv
 from bnpl_credit_risk.features.leakage import BNPLLeakageGuard
@@ -28,6 +29,13 @@ class LeakageControlPipeline:
     config: ProjectConfig
 
     def run(self, train_df: pd.DataFrame, test_df: pd.DataFrame) -> LeakagePipelineResult:
+        log = logger.bind(pipeline="pipelines.leakage")
+        log.info(
+            "Leakage control start risk_scope={} train_rows={} test_rows={}",
+            self.config.model.risk_scope,
+            len(train_df),
+            len(test_df),
+        )
         guard = BNPLLeakageGuard(self.config.features, self.config.model.risk_scope)
         train_result = guard.apply(train_df)
         test_result = guard.apply(test_df)
@@ -40,6 +48,13 @@ class LeakageControlPipeline:
             train_filename=output.train_filename,
             test_filename=output.test_filename,
         )
+        log.info(
+            "Leakage control done removed_columns={} train_shape={} test_shape={}",
+            list(train_result.removed_columns),
+            train_result.cleaned.shape,
+            test_result.cleaned.shape,
+        )
+        log.info("Saved leakage-safe partitions train={} test={}", paths.train_path, paths.test_path)
         return LeakagePipelineResult(
             train=train_result.cleaned,
             test=test_result.cleaned,

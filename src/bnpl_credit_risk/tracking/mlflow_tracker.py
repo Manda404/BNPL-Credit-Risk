@@ -6,8 +6,7 @@ import importlib.metadata
 import json
 import tempfile
 import warnings
-from collections.abc import Iterator
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
@@ -46,16 +45,6 @@ class BenchmarkMLflowSession(AbstractContextManager["BenchmarkMLflowSession"]):
 
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
         self.mlflow.end_run(status="FAILED" if exc_type else "FINISHED")
-
-    @contextmanager
-    def model_run(self, name: str) -> Iterator[None]:
-        with self.mlflow.start_run(
-            run_name=name, nested=True, tags=self.tracker._tags("cross_validation", model_name=name)
-        ):
-            self.mlflow.log_params(self.tracker._model_params(name))
-            self.mlflow.log_params(self.tracker._versions())
-            self.mlflow.log_input(self.dataset, context="development")
-            yield
 
     def log_model_result(self, result: Any, y: pd.Series) -> None:
         summary = result.fold_metrics.agg(["mean", "std"])
@@ -127,6 +116,40 @@ class BenchmarkMLflowSession(AbstractContextManager["BenchmarkMLflowSession"]):
         )
 
 
+class ModelTrainingMLflowSession(BenchmarkMLflowSession):
+    """One MLflow run per trained model: params, CV metrics, curves and OOF predictions."""
+
+    def __init__(
+        self,
+        tracker: MLflowTracker,
+        model_name: str,
+        frame: pd.DataFrame,
+        source: Path | None,
+        params: dict[str, Any],
+    ) -> None:
+        super().__init__(tracker, frame, source)
+        self.model_name = model_name
+        self.params = params
+
+    def __enter__(self) -> ModelTrainingMLflowSession:
+        self.tracker._configure(self.mlflow)
+        run = self.mlflow.start_run(
+            run_name=self.model_name,
+            nested=True,
+            tags=self.tracker._tags("cross_validation", model_name=self.model_name),
+            description=f"Stratified cross-validation and full refit of {self.model_name}.",
+            log_system_metrics=self.tracker.config.training.mlflow.log_system_metrics,
+        )
+        self.run_id = run.info.run_id
+        self.dataset = self.tracker._log_dataset(
+            self.mlflow, self.frame, "bnpl_development_features", "development", self.source
+        )
+        self.tracker._log_provenance(self.mlflow)
+        self.mlflow.log_params(self.params)
+        self.mlflow.log_params(self.tracker._versions())
+        return self
+
+
 class MLflowTracker:
     def __init__(self, config: ProjectConfig) -> None:
         self.config = config
@@ -143,6 +166,17 @@ class MLflowTracker:
         self, frame: pd.DataFrame, source: Path | None
     ) -> BenchmarkMLflowSession | None:
         return BenchmarkMLflowSession(self, frame, source) if self.enabled else None
+
+    def training_session(
+        self,
+        model_name: str,
+        frame: pd.DataFrame,
+        source: Path | None,
+        params: dict[str, Any],
+    ) -> ModelTrainingMLflowSession | None:
+        if not self.enabled:
+            return None
+        return ModelTrainingMLflowSession(self, model_name, frame, source, params)
 
     def attach_benchmark_artifacts(self, run_id: str | None, path: Path) -> None:
         if not self.enabled or not run_id:
@@ -276,7 +310,9 @@ class MLflowTracker:
     ) -> Any:
         if not self.config.training.mlflow.log_model:
             return None
-        example = features.head(5).copy()
+        example = self._float_numeric_integers(
+            features.head(5), getattr(model.adapter, "categorical_features", [])
+        )
         signature = self._model_signature(mlflow, example)
         with tempfile.TemporaryDirectory(prefix="bnpl-mlflow-model-") as directory:
             temporary_dir = Path(directory)
@@ -358,13 +394,6 @@ class MLflowTracker:
             **extra,
         }
 
-    def _model_params(self, name: str) -> dict[str, Any]:
-        if name == "XGBoost":
-            return dict(self.config.model.xgboost_params)
-        if name == "LightGBM":
-            return dict(self.config.model.benchmark.lightgbm_params)
-        return dict(self.config.model.benchmark.catboost_params)
-
     @staticmethod
     def _versions() -> dict[str, str]:
         return {
@@ -384,6 +413,18 @@ class MLflowTracker:
     def _requirements(model: str) -> list[str]:
         packages = ["mlflow", "pandas", "numpy", "scikit-learn", model.lower()]
         return [f"{p}=={importlib.metadata.version(p)}" for p in packages]
+
+    @staticmethod
+    def _float_numeric_integers(frame: pd.DataFrame, categorical: list[str]) -> pd.DataFrame:
+        """Declare numeric integer columns as float64 so inference rows with missing
+        values (which pandas turns into floats) are not rejected by schema enforcement.
+        Categorical codes stay integers: casting them would turn "1" into "1.0"."""
+        integers = [
+            column
+            for column in frame.select_dtypes("integer").columns
+            if column not in set(categorical)
+        ]
+        return frame.astype(dict.fromkeys(integers, "float64"))
 
     @staticmethod
     def _model_signature(mlflow: Any, example: pd.DataFrame) -> Any:

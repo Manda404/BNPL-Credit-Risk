@@ -1,100 +1,78 @@
-"""Pipeline for the leakage-safe three-model benchmark in notebook 05."""
+"""One-call shortcut: train every configured boosting model, then compare them.
+
+Notebook 05 drives each model through its own trainer; this pipeline runs the
+same trainers in sequence for scripts, the CLI and notebook 06's loaders.
+"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
 
-from bnpl_credit_risk.data.loaders import BNPLDataLoader
-from bnpl_credit_risk.features.builder import resolve_feature_columns
-from bnpl_credit_risk.models.benchmark_persistence import BoostingBenchmarkStore
-from bnpl_credit_risk.models.boosting import BoostingBenchmark, BoostingBenchmarkResult
+from bnpl_credit_risk.features.selected_features import (
+    SelectedFeatures,
+    load_selected_features,
+)
+from bnpl_credit_risk.models.base_trainer import BaseBoostingTrainer, TrainedBoostingModel
+from bnpl_credit_risk.models.boosting import BoostingBenchmarkResult
+from bnpl_credit_risk.models.boosting_data import (
+    BenchmarkDataset,
+    load_development_features,
+    prepare_boosting_dataset,
+)
+from bnpl_credit_risk.models.catboost_model import CatBoostTrainer
+from bnpl_credit_risk.models.comparison import ModelComparison
+from bnpl_credit_risk.models.lightgbm_model import LightGBMTrainer
+from bnpl_credit_risk.models.xgboost_model import XGBoostTrainer
 from bnpl_credit_risk.settings import ProjectConfig, Settings
-from bnpl_credit_risk.tracking.mlflow_tracker import MLflowTracker
 
+__all__ = ["BOOSTING_TRAINERS", "BenchmarkDataset", "BoostingBenchmarkPipeline"]
 
-@dataclass
-class BenchmarkDataset:
-    frame: pd.DataFrame
-    X: pd.DataFrame
-    y: pd.Series
-    numeric_features: list[str]
-    categorical_features: list[str]
-    excluded_engineered_features: list[str]
-    source_path: Path | None = None
+BOOSTING_TRAINERS: dict[str, type[BaseBoostingTrainer]] = {
+    trainer.model_name: trainer for trainer in (XGBoostTrainer, LightGBMTrainer, CatBoostTrainer)
+}
 
 
 class BoostingBenchmarkPipeline:
-    """Prepare development features, compare models and persist the winner."""
+    """Train the models listed in `model.benchmark.models` and keep the winner."""
 
     def __init__(self, *, settings: Settings, config: ProjectConfig) -> None:
         self.settings = settings
         self.config = config
-        benchmark_root = (
-            settings.resolve(settings.artifacts_dir) / config.model.benchmark.artifact_subdirectory
-        )
-        self.store = BoostingBenchmarkStore(benchmark_root)
-        self.tracker = MLflowTracker(config)
-        self.tracker.ensure_available()
-        self.last_mlflow_run_id: str | None = None
-        self._development_source_path: Path | None = None
+        self.comparison = ModelComparison(settings=settings, config=config)
+        self.trained_models: dict[str, TrainedBoostingModel] = {}
+
+    @property
+    def last_mlflow_run_id(self) -> str | None:
+        return self.comparison.last_mlflow_run_id
 
     def load_development(self) -> pd.DataFrame:
-        feature_directory = self.settings.resolve(self.config.features.feature_output.directory)
-        path = feature_directory / self.config.features.feature_output.train_filename
-        if not path.exists():
-            raise FileNotFoundError(f"Missing development features: {path}. Run notebook 03 first.")
-        self._development_source_path = path
-        return BNPLDataLoader(self.settings, self.config.data).load_raw(path)
+        return load_development_features(self.settings, self.config)
+
+    def selected_features(self) -> SelectedFeatures:
+        return load_selected_features(self.settings, self.config)
 
     def prepare(self, df: pd.DataFrame) -> BenchmarkDataset:
-        target = self.config.data.target_column
-        if target not in df:
-            raise KeyError(f"Development dataset is missing target column: {target}")
+        return prepare_boosting_dataset(df, self.config, features=self.selected_features())
 
-        configured_numeric, configured_categorical = resolve_feature_columns(
-            self.config.features,
-            self.config.model.risk_scope,
-        )
-        engineered = set(self.config.features.engineered_features)
-        numeric = [name for name in configured_numeric if name not in engineered]
-        categorical = [name for name in configured_categorical if name not in engineered]
-        feature_names = [*numeric, *categorical]
-        missing = [name for name in feature_names if name not in df]
-        if missing:
-            raise KeyError(f"Development dataset is missing model features: {missing}")
-
-        return BenchmarkDataset(
-            frame=df.copy(),
-            X=df.loc[:, feature_names].reset_index(drop=True),
-            y=df[target].astype(int).reset_index(drop=True),
-            numeric_features=numeric,
-            categorical_features=categorical,
-            excluded_engineered_features=sorted(engineered.intersection(df.columns)),
+    def trainer(self, model_name: str) -> BaseBoostingTrainer:
+        if model_name not in BOOSTING_TRAINERS:
+            raise ValueError(
+                f"Unknown boosting model: {model_name}. Available: {list(BOOSTING_TRAINERS)}"
+            )
+        return BOOSTING_TRAINERS[model_name](
+            settings=self.settings, config=self.config, features=self.selected_features()
         )
 
     def run(self, df: pd.DataFrame) -> BoostingBenchmarkResult:
-        dataset = self.prepare(df)
-        benchmark = BoostingBenchmark(
-            self.config.model,
-            numeric_features=dataset.numeric_features,
-            categorical_features=dataset.categorical_features,
-            random_seed=self.config.base.random_seed,
-        )
-        session = self.tracker.benchmark_session(dataset.frame, self._development_source_path)
-        if session is None:
-            return benchmark.run(dataset.X, dataset.y)
-        with session:
-            result = benchmark.run(dataset.X, dataset.y, observer=session)
-        self.last_mlflow_run_id = session.run_id
-        return result
+        self.trained_models = {
+            name: self.trainer(name).run(df) for name in self.config.model.benchmark.models
+        }
+        return self.comparison.run(list(self.trained_models.values()))
 
     def save(self, result: BoostingBenchmarkResult) -> Path:
-        artifact_dir = self.store.save(result)
-        self.tracker.attach_benchmark_artifacts(self.last_mlflow_run_id, artifact_dir)
-        return artifact_dir
+        return self.comparison.save(result)
 
     def load(self, version: str = "latest") -> BoostingBenchmarkResult:
-        return self.store.load(version)
+        return self.comparison.load(version)

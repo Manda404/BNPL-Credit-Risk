@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+from loguru import logger
 
 from bnpl_credit_risk.data.splitting import TimeBasedSplitter
 from bnpl_credit_risk.exceptions import DataValidationError
@@ -87,9 +88,25 @@ class DataDriftReport:
                 )
             )
 
-        return pd.DataFrame(rows).sort_values(
+        report = pd.DataFrame(rows).sort_values(
             ["status_rank", "psi"], ascending=[False, False]
         ).drop(columns="status_rank").reset_index(drop=True)
+        counts = report["status"].value_counts()
+        log = logger.bind(pipeline="data.drift")
+        log.info(
+            "Drift report reference_rows={} current_rows={} columns={} stable={} warning={} "
+            "critical={}",
+            len(reference),
+            len(current),
+            len(report),
+            counts.get("stable", 0),
+            counts.get("warning", 0),
+            counts.get("critical", 0),
+        )
+        critical = report.loc[report["status"].eq("critical"), "feature"].tolist()
+        if critical:
+            log.warning("Critical drift (PSI >= {}) on: {}", self.critical_psi, critical)
+        return report
 
     def build_temporal(
         self,
@@ -107,6 +124,12 @@ class DataDriftReport:
 
         dated = df.assign(**{self.date_column: pd.to_datetime(df[self.date_column], errors="coerce")})
         reference, current = TimeBasedSplitter(self.date_column, recent_fraction).split(dated)
+        logger.bind(pipeline="data.drift").info(
+            "Temporal drift windows reference_end={} current_start={} recent_fraction={}",
+            reference[self.date_column].max().date(),
+            current[self.date_column].min().date(),
+            recent_fraction,
+        )
         return TemporalDriftResult(
             reference=reference,
             current=current,
