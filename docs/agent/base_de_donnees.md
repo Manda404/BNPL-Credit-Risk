@@ -136,7 +136,7 @@ La chaîne qui garantit ça :
 |---|---|---|
 | 1. Découpage (notebook 01, `DataSplitPipeline`) | `split_id` = empreinte des `user_id` de chaque côté, et les tailles | `data/raw/split_manifest.json`, à côté de `train.csv` / `test.csv` (et dans `data/processed/` pour les features) |
 | 2. Publication du modèle (notebook 06) | `split_id` et la **liste exacte** des `user_id` vus en train et en test | `artifacts/models/<version>/split.json`, et `split_id` dans `metadata.json` |
-| 3. Chargement en base (sprint 4) | le découpage et le côté de chaque demande, la version du modèle | `data_split`, `data_split_assignment`, `model_version` |
+| 3. Chargement en base (`make db-load`) | le découpage et le côté de chaque demande, la version du modèle | `data_split`, `data_split_assignment`, `model_version` |
 | 4. Scoring (sprint 6) | toute prédiction sur une demande d'entraînement est **refusée par la base** | déclencheur `prediction_unseen_only` |
 
 **Un réentraînement ne casse rien.** Un nouveau découpage donne un nouveau
@@ -186,3 +186,27 @@ D'autres exemples de requêtes sont dans [README.md](README.md), section 4.6.
    (`data_platform/diagram.py`), puis `make db-diagram`. Sans cela, la
    génération de l'image échoue en nommant la table manquante.
 5. `make ci` : un test vérifie que les modèles et les migrations sont identiques.
+
+## 9. Remplir la base
+
+```bash
+make db-up && make db-migrate   # une fois
+make db-load                    # relançable à volonté
+```
+
+`make db-load` (`data_platform/ingestion.py`) :
+
+1. lit **tout** `data/raw/BNPL_CreditRisk_Dataset.csv`, le nettoie et le valide
+   avec le contrat de données ; une ligne invalide est écartée, avec sa raison ;
+2. génère les données inventées et répartit les colonnes :
+   `customer_profile` et `application` (connu à la demande), `loan_outcome`
+   (connu après, daté de la dernière échéance) ;
+3. n'insère que les lignes absentes : relancer ne change aucun compte ;
+4. enregistre le découpage actuel (`train.csv` / `test.csv`) et, s'il a un
+   `split.json`, le modèle approuvé ;
+5. écrit `data/reports/ingestion_report.json` : lignes lues, acceptées,
+   rejetées et raisons, lignes insérées et comptes par table.
+
+Résultat actuel : 10 345 demandes, 77 355 échéances, découpage
+`049a36aebb222597` (9 307 train / 1 038 test). Le modèle approuvé n'est pas
+enregistré tant qu'il n'est pas republié (section 5).
