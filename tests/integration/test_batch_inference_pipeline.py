@@ -33,7 +33,11 @@ def test_batch_inference_scores_applications_without_target(
     output_path = tmp_path / "predictions.csv"
 
     result = run_batch_inference_pipeline(
-        test_config, test_settings, input_path=input_path, output_path=output_path, model_version="latest"
+        test_config,
+        test_settings,
+        input_path=input_path,
+        output_path=output_path,
+        model_version="latest",
     )
 
     assert result.output_path.exists()
@@ -55,14 +59,20 @@ def test_batch_inference_ignores_target_column_if_present(
     output_path = tmp_path / "predictions_with_target.csv"
 
     result = run_batch_inference_pipeline(
-        test_config, test_settings, input_path=input_path, output_path=output_path, model_version="latest"
+        test_config,
+        test_settings,
+        input_path=input_path,
+        output_path=output_path,
+        model_version="latest",
     )
     predictions = pd.read_csv(result.output_path)
     assert len(predictions) == 10
     assert "default_flag" not in predictions.columns
 
 
-def test_batch_inference_never_refits_the_model(trained_model, test_settings, test_config, sample_df, tmp_path):
+def test_batch_inference_never_refits_the_model(
+    trained_model, test_settings, test_config, sample_df, tmp_path
+):
     from bnpl_credit_risk.models.persistence import ArtifactBundle
     from bnpl_credit_risk.models.registry import resolve_model_dir
 
@@ -73,7 +83,11 @@ def test_batch_inference_never_refits_the_model(trained_model, test_settings, te
     input_path = tmp_path / "applications.csv"
     applications.to_csv(input_path, index=False)
     run_batch_inference_pipeline(
-        test_config, test_settings, input_path=input_path, output_path=tmp_path / "out.csv", model_version="latest"
+        test_config,
+        test_settings,
+        input_path=input_path,
+        output_path=tmp_path / "out.csv",
+        model_version="latest",
     )
 
     after = ArtifactBundle.load(resolve_model_dir(models_dir, "latest"))

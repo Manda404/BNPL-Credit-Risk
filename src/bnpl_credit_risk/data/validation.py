@@ -136,7 +136,9 @@ class BNPLDataValidator:
         if self._schema.date_column in df.columns:
             parsed = pd.to_datetime(df[self._schema.date_column], errors="coerce")
             if parsed.isna().all() and len(df) > 0:
-                violations.append(f"date column '{self._schema.date_column}' is entirely unparseable")
+                violations.append(
+                    f"date column '{self._schema.date_column}' is entirely unparseable"
+                )
 
         if self._schema.target_column is None and self._strategy == VALIDATION_WARN:
             # inference schema: nothing to check here — absence of target is expected.

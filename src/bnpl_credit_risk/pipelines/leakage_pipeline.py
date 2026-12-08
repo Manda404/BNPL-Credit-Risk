@@ -54,7 +54,9 @@ class LeakageControlPipeline:
             train_result.cleaned.shape,
             test_result.cleaned.shape,
         )
-        log.info("Saved leakage-safe partitions train={} test={}", paths.train_path, paths.test_path)
+        log.info(
+            "Saved leakage-safe partitions train={} test={}", paths.train_path, paths.test_path
+        )
         return LeakagePipelineResult(
             train=train_result.cleaned,
             test=test_result.cleaned,

@@ -7,11 +7,12 @@ from pathlib import Path
 from typing import Any
 
 import joblib
-import mlflow.pyfunc
 import pandas as pd
+from mlflow.models import set_model
+from mlflow.pyfunc import PythonModel
 
 
-class BNPLCreditRiskModel(mlflow.pyfunc.PythonModel):
+class BNPLCreditRiskModel(PythonModel):
     def load_context(self, context: Any) -> None:
         self.model = joblib.load(context.artifacts["fitted_model"])
         self.threshold = float(
@@ -37,4 +38,4 @@ class BNPLCreditRiskModel(mlflow.pyfunc.PythonModel):
         )
 
 
-mlflow.models.set_model(BNPLCreditRiskModel())
+set_model(BNPLCreditRiskModel())

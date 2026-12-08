@@ -59,20 +59,15 @@ class DatasetInspector:
             len(df.columns),
         )
         rows = [
-            self._profile_column(column, df[column], total_rows=len(df))
-            for column in df.columns
+            self._profile_column(column, df[column], total_rows=len(df)) for column in df.columns
         ]
         profile = pd.DataFrame(rows, columns=PROFILE_COLUMNS)
         if profile.empty:
             return profile
 
-        return profile.sort_values(
-            "% Missing", ascending=False, kind="stable", ignore_index=True
-        )
+        return profile.sort_values("% Missing", ascending=False, kind="stable", ignore_index=True)
 
-    def _profile_column(
-        self, column: str, series: pd.Series, *, total_rows: int
-    ) -> dict[str, Any]:
+    def _profile_column(self, column: str, series: pd.Series, *, total_rows: int) -> dict[str, Any]:
         non_null = int(series.notna().sum())
         missing = total_rows - non_null
         cardinality = int(series.nunique(dropna=True))

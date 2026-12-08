@@ -81,7 +81,9 @@ class Predictor:
         historique est commun à cet appel ; l'API le remplace par un datetime UTC explicite.
         Les erreurs du pipeline, des métadonnées ou de colonne manquante remontent."""
         threshold = self.bundle.threshold["threshold"]
-        risk_bands = [RiskBandConfig.model_validate(rb) for rb in self.bundle.threshold.get("risk_bands", [])]
+        risk_bands = [
+            RiskBandConfig.model_validate(rb) for rb in self.bundle.threshold.get("risk_bands", [])
+        ]
 
         probabilities = self.predict_proba(df)
         predicted = (probabilities >= threshold).astype(int)

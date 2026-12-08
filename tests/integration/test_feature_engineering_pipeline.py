@@ -13,10 +13,14 @@ def test_feature_pipeline_materializes_identical_train_test_contract(
     test_config,
     test_settings,
 ):
-    safe = BNPLLeakageGuard(
-        test_config.features,
-        test_config.model.risk_scope,
-    ).apply(sample_df).cleaned
+    safe = (
+        BNPLLeakageGuard(
+            test_config.features,
+            test_config.model.risk_scope,
+        )
+        .apply(sample_df)
+        .cleaned
+    )
 
     result = FeatureEngineeringPipeline(
         settings=test_settings,

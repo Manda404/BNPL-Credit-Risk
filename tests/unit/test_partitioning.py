@@ -24,12 +24,8 @@ def test_stratified_split_uses_ten_percent_for_test_by_default(sample_df):
 
 
 def test_stratified_split_is_reproducible(sample_df):
-    first = stratified_train_test_split(
-        sample_df, target_column="default_flag", random_seed=17
-    )
-    second = stratified_train_test_split(
-        sample_df, target_column="default_flag", random_seed=17
-    )
+    first = stratified_train_test_split(sample_df, target_column="default_flag", random_seed=17)
+    second = stratified_train_test_split(sample_df, target_column="default_flag", random_seed=17)
 
     pd.testing.assert_frame_equal(first.train, second.train)
     pd.testing.assert_frame_equal(first.test, second.test)

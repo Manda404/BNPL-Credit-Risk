@@ -23,8 +23,10 @@ class BNPLDataLoader:
         self._data_config = data_config
 
     def load_raw(self, path: str | Path | None = None) -> pd.DataFrame:
-        resolved = self._settings.resolve(str(path)) if path is not None else self._settings.resolve(
-            self._settings.data_raw_path
+        resolved = (
+            self._settings.resolve(str(path))
+            if path is not None
+            else self._settings.resolve(self._settings.data_raw_path)
         )
         if not resolved.exists():
             raise ConfigError(f"Raw dataset not found at {resolved}")

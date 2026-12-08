@@ -1,4 +1,4 @@
-.PHONY: install lint format typecheck test predict-batch clean serve-api test-api
+.PHONY: install lint format format-check typecheck test ci predict-batch clean serve-api test-api
 
 install:
 	poetry install
@@ -9,11 +9,17 @@ lint:
 format:
 	poetry run ruff format .
 
+format-check:
+	poetry run ruff format --check .
+
 typecheck:
-	poetry run mypy src
+	poetry run python -m mypy src
 
 test:
-	poetry run pytest
+	poetry run python -m pytest
+
+# Same checks as .github/workflows/ci.yml, to run before pushing.
+ci: lint format-check typecheck test
 
 predict-batch:
 	poetry run bnpl-risk predict-batch --input data/processed/applications_to_score.csv --output data/predictions/predictions.csv

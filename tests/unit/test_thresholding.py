@@ -50,10 +50,16 @@ def test_cost_matrix_prefers_low_threshold_when_false_negatives_are_expensive():
     y_true = np.array([0, 0, 0, 1, 1, 1, 1])
     y_prob = np.array([0.3, 0.5, 0.7, 0.2, 0.4, 0.6, 0.8])
     expensive_fn = ThresholdSelector(
-        _config(policy="cost_matrix", cost_matrix=CostMatrixConfig(false_negative_cost=50.0, false_positive_cost=1.0))
+        _config(
+            policy="cost_matrix",
+            cost_matrix=CostMatrixConfig(false_negative_cost=50.0, false_positive_cost=1.0),
+        )
     ).select(y_true, y_prob)
     expensive_fp = ThresholdSelector(
-        _config(policy="cost_matrix", cost_matrix=CostMatrixConfig(false_negative_cost=1.0, false_positive_cost=50.0))
+        _config(
+            policy="cost_matrix",
+            cost_matrix=CostMatrixConfig(false_negative_cost=1.0, false_positive_cost=50.0),
+        )
     ).select(y_true, y_prob)
     assert expensive_fn["threshold"] < expensive_fp["threshold"]
 

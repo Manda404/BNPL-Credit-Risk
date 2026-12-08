@@ -82,7 +82,9 @@ class SplitAudit:
             shared_ids,
         )
         if shared_days or shared_ids:
-            log.warning("Train and test overlap: shared_days={} shared_ids={}", shared_days, shared_ids)
+            log.warning(
+                "Train and test overlap: shared_days={} shared_ids={}", shared_days, shared_ids
+            )
         return pd.DataFrame(
             {
                 "Applications": [len(train), len(test)],

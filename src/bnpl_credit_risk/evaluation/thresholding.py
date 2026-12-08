@@ -66,13 +66,19 @@ class ThresholdSelector:
         # precision_recall_curve returns one more point than thresholds (last point has no threshold)
         best_idx = int(np.argmax(f1[:-1])) if len(thresholds) else 0
         threshold = float(thresholds[best_idx]) if len(thresholds) else 0.5
-        return threshold, f"Threshold maximizing F1 on out-of-fold train predictions (F1={f1[best_idx]:.4f})."
+        return (
+            threshold,
+            f"Threshold maximizing F1 on out-of-fold train predictions (F1={f1[best_idx]:.4f}).",
+        )
 
     def _min_recall(self, y_true: np.ndarray, y_prob: np.ndarray) -> tuple[float, str]:
         precision, recall, thresholds = precision_recall_curve(y_true, y_prob)
         eligible = recall[:-1] >= self._config.min_recall
         if not eligible.any():
-            return 0.0, f"No threshold reaches recall>={self._config.min_recall}; defaulted to 0.0 (flag everyone)."
+            return (
+                0.0,
+                f"No threshold reaches recall>={self._config.min_recall}; defaulted to 0.0 (flag everyone).",
+            )
         candidate_idx = np.where(eligible)[0]
         best_idx = candidate_idx[int(np.argmax(precision[candidate_idx]))]
         return float(thresholds[best_idx]), (
@@ -84,7 +90,10 @@ class ThresholdSelector:
         precision, recall, thresholds = precision_recall_curve(y_true, y_prob)
         eligible = precision[:-1] >= self._config.min_precision
         if not eligible.any():
-            return 1.0, f"No threshold reaches precision>={self._config.min_precision}; defaulted to 1.0 (flag no one)."
+            return (
+                1.0,
+                f"No threshold reaches precision>={self._config.min_precision}; defaulted to 1.0 (flag no one).",
+            )
         candidate_idx = np.where(eligible)[0]
         best_idx = candidate_idx[int(np.argmax(recall[candidate_idx]))]
         return float(thresholds[best_idx]), (

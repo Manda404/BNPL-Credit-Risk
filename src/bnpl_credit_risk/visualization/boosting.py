@@ -23,9 +23,7 @@ class BoostingBenchmarkVisualizer:
     def learning_curves(self, result: BoostingModelResult) -> Figure:
         length = min(len(history.train) for history in result.histories)
         train = np.array([history.train[:length] for history in result.histories])
-        validation = np.array(
-            [history.validation[:length] for history in result.histories]
-        )
+        validation = np.array([history.validation[:length] for history in result.histories])
         rounds = np.arange(1, length + 1)
         fig, ax = plt.subplots(figsize=self._size)
         for curve in train:
@@ -68,9 +66,9 @@ class BoostingBenchmarkVisualizer:
         prediction = (probability >= threshold).astype(int)
         fig, axes = plt.subplots(1, 2, figsize=self._size)
         matrix = confusion_matrix(y_true, prediction, labels=[0, 1])
-        ConfusionMatrixDisplay(
-            matrix, display_labels=["Paid", "Defaulted"]
-        ).plot(ax=axes[0], colorbar=False, cmap="Blues")
+        ConfusionMatrixDisplay(matrix, display_labels=["Paid", "Defaulted"]).plot(
+            ax=axes[0], colorbar=False, cmap="Blues"
+        )
         axes[0].set_title(
             f"OOF Confusion Matrix — {result.model_name} — threshold={threshold:.2f}",
             fontweight="bold",
@@ -115,7 +113,8 @@ class BoostingBenchmarkVisualizer:
     def comparison(self, benchmark: BoostingBenchmarkResult) -> Figure:
         metrics = ["ROC-AUC mean", "PR-AUC mean", "MCC mean"]
         frame = benchmark.comparison.loc[:, metrics]
-        ax = frame.plot(kind="bar", figsize=self._size, width=0.75)
+        fig, ax = plt.subplots(figsize=self._size)
+        frame.plot(kind="bar", ax=ax, width=0.75)
         ax.set(
             title="Out-of-fold Model Comparison",
             xlabel="Model",
@@ -125,7 +124,6 @@ class BoostingBenchmarkVisualizer:
         ax.tick_params(axis="x", rotation=0)
         ax.grid(axis="y", alpha=0.20)
         ax.legend([metric.removesuffix(" mean") for metric in metrics])
-        fig = ax.figure
         fig.tight_layout()
         plt.close(fig)
         return fig

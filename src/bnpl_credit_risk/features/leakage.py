@@ -51,9 +51,7 @@ class BNPLLeakageGuard:
         report = self.analyze(df)
         if self._risk_scope == RISK_SCOPE_APPLICATION:
             removed = tuple(
-                column
-                for column in self._config.leaky_raw_columns
-                if column in df.columns
+                column for column in self._config.leaky_raw_columns if column in df.columns
             )
         else:
             removed = ()

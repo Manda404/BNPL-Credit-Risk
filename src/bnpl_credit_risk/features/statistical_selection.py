@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -35,7 +36,7 @@ class StatisticalFeatureSelection:
         if set(train[self.target_column].dropna().unique()) != {0, 1}:
             raise ValueError("Statistical selection requires both binary target classes")
         numeric = train.loc[:, self.numeric_features].replace([np.inf, -np.inf], np.nan)
-        train = train.assign(**{name: numeric[name] for name in numeric})
+        train = train.assign(**{str(name): numeric[name] for name in numeric})
         screening = self._screen(train)
         screening["q_value"] = _benjamini_hochberg(screening["p_value"])
         screening["decision"] = np.select(
@@ -63,7 +64,11 @@ class StatisticalFeatureSelection:
         stability.columns.name = "Transaction year"
         correlations = numeric.corr(method="spearman", min_periods=3)
         upper = correlations.where(np.triu(np.ones(correlations.shape, dtype=bool), k=1))
-        pairs = upper.stack().rename("spearman").rename_axis(["feature_a", "feature_b"])
+        pairs = (
+            cast(pd.Series, upper.stack())
+            .rename("spearman")
+            .rename_axis(["feature_a", "feature_b"])
+        )
         pairs = pairs[pairs.abs().ge(self.redundancy_threshold)].sort_values(
             key=lambda values: values.abs(),
             ascending=False,
@@ -82,7 +87,7 @@ class StatisticalFeatureSelection:
             self.redundancy_threshold,
             len(pairs),
         )
-        for (feature_a, feature_b), rho in pairs.items():
+        for (feature_a, feature_b), rho in zip(pairs.index.tolist(), pairs.tolist(), strict=True):
             log.warning("Redundant pair {} ~ {} spearman={:.4f}", feature_a, feature_b, rho)
         return StatisticalSelectionResult(
             screening.sort_values("target_information", ascending=False),
@@ -141,7 +146,7 @@ class StatisticalFeatureSelection:
                 complete = df[[name, self.target_column]].dropna()
                 values = complete[name]
                 target = complete[self.target_column]
-                row = {
+                row: dict[str, Any] = {
                     "type": kind,
                     "n": len(complete),
                     "coverage": len(complete) / len(df),

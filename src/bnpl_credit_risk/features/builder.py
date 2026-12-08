@@ -60,9 +60,7 @@ class BNPLFeatureBuilder:
         if self._is_enabled("installment_amount"):
             df = self._add_installment_amount(df, specs["installment_amount"].requires)
         if self._is_enabled("installment_burden_ratio"):
-            df = self._add_installment_burden_ratio(
-                df, specs["installment_burden_ratio"].requires
-            )
+            df = self._add_installment_burden_ratio(df, specs["installment_burden_ratio"].requires)
         if self._is_enabled("affordability_band"):
             df = self._add_affordability_band(
                 df,
@@ -71,9 +69,7 @@ class BNPLFeatureBuilder:
                 specs["affordability_band"].labels,
             )
         if self._is_enabled("income_after_installment"):
-            df = self._add_income_after_installment(
-                df, specs["income_after_installment"].requires
-            )
+            df = self._add_income_after_installment(df, specs["income_after_installment"].requires)
         if self._is_enabled("credit_score_band"):
             df = self._add_credit_score_band(
                 df,
@@ -91,9 +87,7 @@ class BNPLFeatureBuilder:
                 specs["installment_term"].requires,
                 specs["installment_term"].mapping,
             )
-        if self._is_enabled("transaction_month_sin") or self._is_enabled(
-            "transaction_month_cos"
-        ):
+        if self._is_enabled("transaction_month_sin") or self._is_enabled("transaction_month_cos"):
             df = self._add_transaction_month_cycle(df)
         if self._is_enabled("is_high_risk"):
             df = self._add_is_high_risk(
@@ -104,9 +98,7 @@ class BNPLFeatureBuilder:
 
     def _is_enabled(self, feature_name: str) -> bool:
         spec = self._config.engineered_features[feature_name]
-        return spec.enabled and not (
-            self._risk_scope == RISK_SCOPE_APPLICATION and spec.leaky
-        )
+        return spec.enabled and not (self._risk_scope == RISK_SCOPE_APPLICATION and spec.leaky)
 
     def _require_columns(self, df: pd.DataFrame, columns: list[str], feature_name: str) -> None:
         missing = [c for c in columns if c not in df.columns]
@@ -131,9 +123,7 @@ class BNPLFeatureBuilder:
         df["installment_amount"] = purchase / valid_installments
         return df
 
-    def _add_installment_burden_ratio(
-        self, df: pd.DataFrame, requires: list[str]
-    ) -> pd.DataFrame:
+    def _add_installment_burden_ratio(self, df: pd.DataFrame, requires: list[str]) -> pd.DataFrame:
         """Measure the share of monthly income consumed by one installment."""
         self._require_columns(df, requires, "installment_burden_ratio")
         purchase = pd.to_numeric(df["purchase_amount"], errors="coerce").clip(lower=0)
@@ -162,9 +152,7 @@ class BNPLFeatureBuilder:
         df["affordability_band"] = band.astype(object).fillna("Unknown")
         return df
 
-    def _add_income_after_installment(
-        self, df: pd.DataFrame, requires: list[str]
-    ) -> pd.DataFrame:
+    def _add_income_after_installment(self, df: pd.DataFrame, requires: list[str]) -> pd.DataFrame:
         """Estimate monthly income remaining after one BNPL installment."""
         self._require_columns(df, requires, "income_after_installment")
         income = pd.to_numeric(df["monthly_income"], errors="coerce").clip(lower=0)
@@ -197,11 +185,17 @@ class BNPLFeatureBuilder:
         return df
 
     def _add_age_group(
-        self, df: pd.DataFrame, requires: list[str], bins: list[float] | None, labels: list[str] | None
+        self,
+        df: pd.DataFrame,
+        requires: list[str],
+        bins: list[float] | None,
+        labels: list[str] | None,
     ) -> pd.DataFrame:
         self._require_columns(df, requires, "age_group")
         if not bins or not labels:
-            raise FeatureEngineeringError("age_group requires 'bins' and 'labels' in configs/features.yaml")
+            raise FeatureEngineeringError(
+                "age_group requires 'bins' and 'labels' in configs/features.yaml"
+            )
 
         age = pd.to_numeric(df["age"], errors="coerce")
         out_of_range = age.notna() & ((age < bins[0]) | (age > bins[-1]))
@@ -248,9 +242,9 @@ class BNPLFeatureBuilder:
 
         angle = 2 * np.pi * month / 12
         if self._is_enabled("transaction_month_sin"):
-            df["transaction_month_sin"] = np.sin(angle).where(~invalid, 0.0)
+            df["transaction_month_sin"] = np.where(invalid, 0.0, np.sin(angle))
         if self._is_enabled("transaction_month_cos"):
-            df["transaction_month_cos"] = np.cos(angle).where(~invalid, 0.0)
+            df["transaction_month_cos"] = np.where(invalid, 0.0, np.cos(angle))
         return df
 
     def _add_is_high_risk(
@@ -258,7 +252,9 @@ class BNPLFeatureBuilder:
     ) -> pd.DataFrame:
         self._require_columns(df, requires, "is_high_risk")
         if threshold is None:
-            raise FeatureEngineeringError("is_high_risk requires 'risk_score_threshold' in configs/features.yaml")
+            raise FeatureEngineeringError(
+                "is_high_risk requires 'risk_score_threshold' in configs/features.yaml"
+            )
         risk_score = pd.to_numeric(df["risk_score"], errors="coerce")
         # NaN risk_score conservatively resolves to not-high-risk (0) rather than raising —
         # this feature is only used in the behavioral_risk scope where risk_score is required
@@ -267,7 +263,9 @@ class BNPLFeatureBuilder:
         return df
 
 
-def resolve_feature_columns(features_config: FeaturesConfig, risk_scope: str) -> tuple[list[str], list[str]]:
+def resolve_feature_columns(
+    features_config: FeaturesConfig, risk_scope: str
+) -> tuple[list[str], list[str]]:
     """Return (numeric_features, categorical_features) for the given risk scope.
 
     application_risk excludes leaky raw columns and any engineered feature

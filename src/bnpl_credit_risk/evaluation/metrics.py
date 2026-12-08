@@ -30,7 +30,12 @@ from sklearn.metrics import (
 
 def confusion_counts(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, int]:
     tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
-    return {"true_negative": int(tn), "false_positive": int(fp), "false_negative": int(fn), "true_positive": int(tp)}
+    return {
+        "true_negative": int(tn),
+        "false_positive": int(fp),
+        "false_negative": int(fn),
+        "true_positive": int(tp),
+    }
 
 
 def specificity_score(y_true: np.ndarray, y_pred: np.ndarray) -> float:
@@ -81,7 +86,9 @@ def probability_distribution_summary(y_prob: np.ndarray) -> dict[str, float]:
     }
 
 
-def metrics_by_threshold(y_true: np.ndarray, y_prob: np.ndarray, thresholds: list[float]) -> list[dict[str, Any]]:
+def metrics_by_threshold(
+    y_true: np.ndarray, y_prob: np.ndarray, thresholds: list[float]
+) -> list[dict[str, Any]]:
     rows = []
     for t in thresholds:
         y_pred = (y_prob >= t).astype(int)

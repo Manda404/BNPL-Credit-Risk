@@ -88,19 +88,21 @@ def plot_monthly_coverage(monthly_counts: pd.Series) -> Figure:
     """Show the calendar coverage of the validated dataset before splitting."""
     fig, ax = plt.subplots(figsize=(11, 3.5))
     positions = np.arange(len(monthly_counts))
+    months_index = pd.PeriodIndex(monthly_counts.index)
     ax.bar(positions, monthly_counts, color=COLORS["main"])
     if not monthly_counts.empty:
         ax.set_xticks(
             positions[::2],
-            labels=monthly_counts.index[::2].strftime("%b %Y"),
+            labels=months_index[::2].strftime("%b %Y"),
             rotation=35,
             ha="right",
         )
-        empty_months = monthly_counts.index[monthly_counts.eq(0)]
-        gaps = empty_months.to_series().groupby(empty_months.asi8 - np.arange(len(empty_months)))
-        for _, months in gaps:
-            first = monthly_counts.index.get_loc(months.iloc[0])
-            last = monthly_counts.index.get_loc(months.iloc[-1])
+        empty = np.flatnonzero(monthly_counts.eq(0).to_numpy())
+        # Consecutive empty positions form one gap.
+        for months in np.split(empty, np.flatnonzero(np.diff(empty) > 1) + 1):
+            if len(months) == 0:
+                continue
+            first, last = int(months[0]), int(months[-1])
             ax.axvspan(first - 0.5, last + 0.5, color="#EEF0F3", zorder=0)
             ax.text(
                 (first + last) / 2,

@@ -26,7 +26,12 @@ def test_loader_raises_on_missing_file(project_config):
 
 
 def test_cleaner_strips_categorical_whitespace(project_config):
-    df = pd.DataFrame({"employment_type": [" Salaried ", "Student"], "product_category": ["Electronics", "Fashion"]})
+    df = pd.DataFrame(
+        {
+            "employment_type": [" Salaried ", "Student"],
+            "product_category": ["Electronics", "Fashion"],
+        }
+    )
     cleaned = BNPLDataCleaner(project_config.data).clean(df)
     assert cleaned["employment_type"].tolist() == ["Salaried", "Student"]
 
@@ -44,9 +49,7 @@ def test_inference_schema_excludes_target(project_config):
         project_config.model.risk_scope,
     )
     assert schema.target_column is None
-    assert not set(project_config.features.leaky_raw_columns).intersection(
-        schema.required_columns
-    )
+    assert not set(project_config.features.leaky_raw_columns).intersection(schema.required_columns)
     assert project_config.data.target_column not in schema.required_columns
 
 

@@ -85,8 +85,7 @@ def prepare_boosting_dataset(
 
     log = logger.bind(pipeline="models.boosting_data")
     log.info(
-        "Model dataset rows={} target={} target_rate={:.4f} numeric={} categorical={} "
-        "source={}",
+        "Model dataset rows={} target={} target_rate={:.4f} numeric={} categorical={} " "source={}",
         len(df),
         target,
         float(df[target].mean()),

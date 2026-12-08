@@ -16,7 +16,12 @@ def test_confusion_counts_matches_manual_computation():
     y_true = np.array([0, 0, 1, 1, 1])
     y_pred = np.array([0, 1, 1, 1, 0])
     counts = confusion_counts(y_true, y_pred)
-    assert counts == {"true_negative": 1, "false_positive": 1, "false_negative": 1, "true_positive": 2}
+    assert counts == {
+        "true_negative": 1,
+        "false_positive": 1,
+        "false_negative": 1,
+        "true_positive": 2,
+    }
 
 
 def test_specificity_score_is_tn_rate():

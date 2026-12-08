@@ -45,7 +45,13 @@ def plot_target_distribution(
     axes[0].set_title("Default vs Paid — Overall Split", fontweight="bold")
     bars = axes[1].bar(labels, counts.values, color=colors, width=0.5, edgecolor="white")
     for bar, val in zip(bars, counts.values, strict=False):
-        axes[1].text(bar.get_x() + bar.get_width() / 2, bar.get_height(), f"{val:,}", ha="center", fontweight="bold")
+        axes[1].text(
+            bar.get_x() + bar.get_width() / 2,
+            bar.get_height(),
+            f"{val:,}",
+            ha="center",
+            fontweight="bold",
+        )
     axes[1].set_title("Count of Each Class", fontweight="bold")
     fig.suptitle(f"Target Variable: {target_column}", fontweight="bold")
     fig.tight_layout()
@@ -64,7 +70,10 @@ def plot_numeric_by_target(
 ) -> Figure:
     fig, ax = plt.subplots(figsize=size)
     if kind == "hist":
-        for flag, label, color in [(0, "Paid", COLORS["paid"]), (1, "Defaulted", COLORS["default"])]:
+        for flag, label, color in [
+            (0, "Paid", COLORS["paid"]),
+            (1, "Defaulted", COLORS["default"]),
+        ]:
             subset = df.loc[df[target_column] == flag, numeric_column]
             ax.hist(subset, bins=20, alpha=0.65, label=label, color=color, edgecolor="white")
         ax.legend()
@@ -90,9 +99,17 @@ def plot_default_rate_by_category(
     rate = (df.groupby(category_column)[target_column].mean() * 100).sort_values(ascending=False)
     fig, ax = plt.subplots(figsize=size)
     rate_values = np.asarray(rate.values, dtype=float)
-    bars = ax.bar(rate.index.astype(str), rate_values, color=COLORS["main"], edgecolor="white", width=0.5)
+    bars = ax.bar(
+        rate.index.astype(str), rate_values, color=COLORS["main"], edgecolor="white", width=0.5
+    )
     for bar, val in zip(bars, rate_values, strict=False):
-        ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height(), f"{val:.1f}%", ha="center", fontweight="bold")
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            bar.get_height(),
+            f"{val:.1f}%",
+            ha="center",
+            fontweight="bold",
+        )
     ax.set_title(f"Default Rate by {category_column}", fontweight="bold")
     ax.set_ylabel("Default Rate (%)")
     fig.tight_layout()
@@ -110,7 +127,14 @@ def plot_default_rate_by_installments(
 ) -> Figure:
     rate = (df.groupby(installments_column)[target_column].mean() * 100).sort_index()
     fig, ax = plt.subplots(figsize=size)
-    ax.plot(rate.index, np.asarray(rate.values, dtype=float), marker="o", color=COLORS["default"], linewidth=2.5, markersize=10)
+    ax.plot(
+        rate.index,
+        np.asarray(rate.values, dtype=float),
+        marker="o",
+        color=COLORS["default"],
+        linewidth=2.5,
+        markersize=10,
+    )
     ax.set_title("Default Rate by Number of Installments", fontweight="bold")
     ax.set_xlabel(installments_column)
     ax.set_ylabel("Default Rate (%)")

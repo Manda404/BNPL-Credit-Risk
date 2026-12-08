@@ -70,9 +70,9 @@ class ModelDiagnosticsVisualizer:
         prediction = (probability >= threshold).astype(int)
         fig, axes = plt.subplots(1, 2, figsize=self._size)
         matrix = confusion_matrix(y_true, prediction, labels=[0, 1])
-        ConfusionMatrixDisplay(
-            matrix, display_labels=["Paid", "Defaulted"]
-        ).plot(ax=axes[0], colorbar=False, cmap="Blues")
+        ConfusionMatrixDisplay(matrix, display_labels=["Paid", "Defaulted"]).plot(
+            ax=axes[0], colorbar=False, cmap="Blues"
+        )
         axes[0].set_title(
             f"{dataset_label} Confusion Matrix — threshold={threshold:.3f}",
             fontweight="bold",
@@ -212,8 +212,8 @@ class ModelDiagnosticsVisualizer:
     ) -> Figure:
         top = importances.sort_values().tail(top_n)
         fig, ax = plt.subplots(figsize=self._size)
-        bars = ax.barh(top.index, top.values, color="#378ADD")
-        for bar, value in zip(bars, top.values, strict=False):
+        bars = ax.barh(top.index, top.to_numpy(), color="#378ADD")
+        for bar, value in zip(bars, top.to_numpy(), strict=False):
             ax.text(
                 value,
                 bar.get_y() + bar.get_height() / 2,
@@ -235,7 +235,7 @@ class ModelDiagnosticsVisualizer:
     ) -> Figure:
         importance = explanation.values.abs().mean().sort_values().tail(top_n)
         fig, ax = plt.subplots(figsize=self._size)
-        ax.barh(importance.index, importance.values, color="#BA7517")
+        ax.barh(importance.index, importance.to_numpy(), color="#BA7517")
         ax.set(
             title=f"Global SHAP Importance — {model_name}",
             xlabel="Mean absolute SHAP contribution",
@@ -295,9 +295,9 @@ class ModelDiagnosticsVisualizer:
         selected = values.abs().nlargest(top_n).index
         ordered = values.loc[selected].sort_values()
         labels = [f"{name} = {features[name]}" for name in ordered.index]
-        colors = np.where(ordered.values >= 0, "#E24B4A", "#378ADD")
+        colors = np.where(ordered.to_numpy() >= 0, "#E24B4A", "#378ADD")
         fig, ax = plt.subplots(figsize=self._size)
-        ax.barh(labels, ordered.values, color=colors)
+        ax.barh(labels, ordered.to_numpy(), color=colors)
         ax.axvline(0, color="black", linewidth=0.8)
         ax.set(
             title=f"Local SHAP Explanation — {model_name} — row {features.name}",

@@ -85,11 +85,7 @@ def test_config(project_config, tmp_path: Path):
         }
     )
     training = project_config.training.model_copy(
-        update={
-            "mlflow": project_config.training.mlflow.model_copy(
-                update={"enabled": False}
-            )
-        }
+        update={"mlflow": project_config.training.mlflow.model_copy(update={"enabled": False})}
     )
     return project_config.model_copy(
         update={

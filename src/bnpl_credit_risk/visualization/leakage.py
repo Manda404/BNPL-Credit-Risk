@@ -33,9 +33,7 @@ class BNPLLeakageAnalysis:
             raise ValueError("Figure size dimensions must be strictly positive")
 
         self._target_column = target_column
-        self._numeric_columns = list(
-            dict.fromkeys([*numeric_columns, target_column])
-        )
+        self._numeric_columns = list(dict.fromkeys([*numeric_columns, target_column]))
         self._size = size
 
     def show_target_distribution(self, df: pd.DataFrame) -> None:

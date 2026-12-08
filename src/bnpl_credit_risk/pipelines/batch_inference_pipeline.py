@@ -82,9 +82,7 @@ class BatchInferencePipeline:
             "risk_bands": predictor.bundle.threshold.get("risk_bands", []),
         }
 
-    def load_applications(
-        self, input_path: str | Path | None = None
-    ) -> pd.DataFrame:
+    def load_applications(self, input_path: str | Path | None = None) -> pd.DataFrame:
         return BNPLDataLoader(self.settings, self.config.data).load_raw(
             input_path or self.input_path
         )
@@ -180,4 +178,6 @@ def run_batch_inference_pipeline(
     output_path: str | Path,
     model_version: str = "latest",
 ) -> BatchInferenceResult:
-    return BatchPredictor(config, settings).run(input_path, output_path, model_version=model_version)
+    return BatchPredictor(config, settings).run(
+        input_path, output_path, model_version=model_version
+    )

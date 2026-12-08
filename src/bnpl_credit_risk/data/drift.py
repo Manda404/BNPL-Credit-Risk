@@ -88,9 +88,12 @@ class DataDriftReport:
                 )
             )
 
-        report = pd.DataFrame(rows).sort_values(
-            ["status_rank", "psi"], ascending=[False, False]
-        ).drop(columns="status_rank").reset_index(drop=True)
+        report = (
+            pd.DataFrame(rows)
+            .sort_values(["status_rank", "psi"], ascending=[False, False])
+            .drop(columns="status_rank")
+            .reset_index(drop=True)
+        )
         counts = report["status"].value_counts()
         log = logger.bind(pipeline="data.drift")
         log.info(
@@ -116,13 +119,13 @@ class DataDriftReport:
     ) -> TemporalDriftResult:
         """Compare the oldest rows with the most recent chronological window."""
         if self.date_column not in df.columns:
-            raise DataValidationError(
-                f"Temporal drift requires date column '{self.date_column}'"
-            )
+            raise DataValidationError(f"Temporal drift requires date column '{self.date_column}'")
         if not 0 < recent_fraction < 1:
             raise ValueError("recent_fraction must be strictly between 0 and 1")
 
-        dated = df.assign(**{self.date_column: pd.to_datetime(df[self.date_column], errors="coerce")})
+        dated = df.assign(
+            **{self.date_column: pd.to_datetime(df[self.date_column], errors="coerce")}
+        )
         reference, current = TimeBasedSplitter(self.date_column, recent_fraction).split(dated)
         logger.bind(pipeline="data.drift").info(
             "Temporal drift windows reference_end={} current_start={} recent_fraction={}",
@@ -172,43 +175,32 @@ class DataDriftReport:
         current_clean = current.dropna()
         if reference_clean.empty or current_clean.empty:
             return 0.0
-        edges = np.unique(
-            reference_clean.quantile(np.linspace(0, 1, self.n_bins + 1)).to_numpy()
-        )
+        edges = np.unique(reference_clean.quantile(np.linspace(0, 1, self.n_bins + 1)).to_numpy())
         if len(edges) < 3:
             return 0.0
         edges[0], edges[-1] = -np.inf, np.inf
-        reference_share = pd.cut(
-            reference_clean, edges, include_lowest=True
-        ).value_counts(normalize=True, sort=False)
-        current_share = pd.cut(
-            current_clean, edges, include_lowest=True
-        ).value_counts(normalize=True, sort=False)
+        reference_share = pd.cut(reference_clean, edges, include_lowest=True).value_counts(
+            normalize=True, sort=False
+        )
+        current_share = pd.cut(current_clean, edges, include_lowest=True).value_counts(
+            normalize=True, sort=False
+        )
         return self._psi(reference_share, current_share)
 
     def _categorical_psi(self, reference: pd.Series, current: pd.Series) -> float:
-        reference_share = (
-            reference.fillna("__MISSING__").astype(str).value_counts(normalize=True)
-        )
-        current_share = (
-            current.fillna("__MISSING__").astype(str).value_counts(normalize=True)
-        )
+        reference_share = reference.fillna("__MISSING__").astype(str).value_counts(normalize=True)
+        current_share = current.fillna("__MISSING__").astype(str).value_counts(normalize=True)
         return self._psi(reference_share, current_share)
 
     @staticmethod
     def _psi(reference_share: pd.Series, current_share: pd.Series) -> float:
         levels = reference_share.index.union(current_share.index)
         epsilon = 1e-6
-        reference_aligned = reference_share.reindex(levels, fill_value=epsilon).clip(
-            lower=epsilon
-        )
-        current_aligned = current_share.reindex(levels, fill_value=epsilon).clip(
-            lower=epsilon
-        )
+        reference_aligned = reference_share.reindex(levels, fill_value=epsilon).clip(lower=epsilon)
+        current_aligned = current_share.reindex(levels, fill_value=epsilon).clip(lower=epsilon)
         return float(
             (
-                (current_aligned - reference_aligned)
-                * np.log(current_aligned / reference_aligned)
+                (current_aligned - reference_aligned) * np.log(current_aligned / reference_aligned)
             ).sum()
         )
 
@@ -222,7 +214,5 @@ class DataDriftReport:
         reference_cdf = np.searchsorted(reference_values, support, side="right") / len(
             reference_values
         )
-        current_cdf = np.searchsorted(current_values, support, side="right") / len(
-            current_values
-        )
+        current_cdf = np.searchsorted(current_values, support, side="right") / len(current_values)
         return float(np.max(np.abs(reference_cdf - current_cdf)))

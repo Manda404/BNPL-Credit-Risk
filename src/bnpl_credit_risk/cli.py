@@ -40,7 +40,9 @@ def _bootstrap(config_dir: Path | None) -> tuple[Settings, ProjectConfig]:
 def predict_batch(
     input: Annotated[Path, typer.Option(help="CSV of applications to score")],
     output: Annotated[Path, typer.Option(help="Where to write predictions")],
-    model_version: Annotated[str, typer.Option(help="Model version to use, or 'latest'")] = "latest",
+    model_version: Annotated[
+        str, typer.Option(help="Model version to use, or 'latest'")
+    ] = "latest",
     config_dir: Annotated[Path | None, typer.Option(help="Override configs/ directory")] = None,
 ) -> None:
     """Score a CSV of new applications in batch and write predictions atomically."""

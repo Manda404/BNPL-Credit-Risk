@@ -47,6 +47,4 @@ def test_highest_risk_group_has_positive_lift_for_ordered_scores():
 
     assert table.loc[0, "Risk group"] == 1
     assert table.loc[0, "Lift"] > 1.0
-    assert table.loc[0, "Cumulative_defaults_caught"] > table.loc[
-        0, "Cumulative_population"
-    ]
+    assert table.loc[0, "Cumulative_defaults_caught"] > table.loc[0, "Cumulative_population"]

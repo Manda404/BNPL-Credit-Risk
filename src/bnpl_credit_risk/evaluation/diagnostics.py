@@ -27,9 +27,7 @@ class ThresholdTradeoffAnalyzer:
         candidates = np.append(np.asarray(thresholds, dtype=float), selected_threshold)
         for threshold in sorted(np.unique(candidates), reverse=True):
             prediction = (probability >= threshold).astype(int)
-            tn, fp, fn, tp = confusion_matrix(
-                y_true, prediction, labels=[0, 1]
-            ).ravel()
+            tn, fp, fn, tp = confusion_matrix(y_true, prediction, labels=[0, 1]).ravel()
             rows.append(
                 {
                     "Threshold": threshold,
@@ -47,17 +45,11 @@ class ThresholdTradeoffAnalyzer:
             )
 
         grid = pd.DataFrame(rows)
-        grid["Additional defaults caught"] = (
-            grid["Defaults caught"].diff().fillna(0).astype(int)
-        )
-        grid["Additional false alerts"] = (
-            grid["False positive alerts"].diff().fillna(0).astype(int)
-        )
+        grid["Additional defaults caught"] = grid["Defaults caught"].diff().fillna(0).astype(int)
+        grid["Additional false alerts"] = grid["False positive alerts"].diff().fillna(0).astype(int)
         grid["Defaults caught per 100 extra false alerts"] = np.where(
             grid["Additional false alerts"] > 0,
-            100
-            * grid["Additional defaults caught"]
-            / grid["Additional false alerts"],
+            100 * grid["Additional defaults caught"] / grid["Additional false alerts"],
             np.nan,
         )
         grid["Selected"] = np.isclose(grid["Threshold"], selected_threshold)
@@ -71,7 +63,7 @@ def calibration_table(
     frame = pd.DataFrame({"Actual": y_true, "Probability": probability})
     frame["Bin"] = pd.cut(
         frame["Probability"],
-        bins=np.linspace(0, 1, n_bins + 1),
+        bins=np.linspace(0, 1, n_bins + 1).tolist(),
         include_lowest=True,
     )
     table = (
@@ -83,9 +75,7 @@ def calibration_table(
         )
         .reset_index()
     )
-    table["Calibration_gap"] = (
-        table["Observed_default_rate"] - table["Mean_probability"]
-    )
+    table["Calibration_gap"] = table["Observed_default_rate"] - table["Mean_probability"]
     table["Absolute_gap"] = table["Calibration_gap"].abs()
     return table
 
@@ -94,9 +84,7 @@ def expected_calibration_error(table: pd.DataFrame) -> float:
     total = table["Applications"].sum()
     if not total:
         return 0.0
-    return float(
-        (table["Applications"] / total * table["Absolute_gap"].fillna(0)).sum()
-    )
+    return float((table["Applications"] / total * table["Absolute_gap"].fillna(0)).sum())
 
 
 def lift_and_gains_table(
@@ -122,12 +110,8 @@ def lift_and_gains_table(
     table["Default_rate"] = table["Defaults"] / table["Applications"]
     table["Lift"] = table["Default_rate"] / overall_rate if overall_rate else 0.0
     table["Cumulative_population"] = table["Applications"].cumsum() / len(frame)
-    table["Cumulative_defaults_caught"] = (
-        table["Defaults"].cumsum() / total_defaults
-    )
-    table["Cumulative_lift"] = (
-        table["Cumulative_defaults_caught"] / table["Cumulative_population"]
-    )
+    table["Cumulative_defaults_caught"] = table["Defaults"].cumsum() / total_defaults
+    table["Cumulative_lift"] = table["Cumulative_defaults_caught"] / table["Cumulative_population"]
     return table
 
 

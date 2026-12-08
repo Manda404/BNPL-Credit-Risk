@@ -120,9 +120,7 @@ def inference_input_schema(
             column for column in data_config.categorical_columns if column not in excluded
         ],
         bounds={
-            column: bound
-            for column, bound in data_config.bounds.items()
-            if column not in excluded
+            column: bound for column, bound in data_config.bounds.items() if column not in excluded
         },
         allowed_values={
             column: values

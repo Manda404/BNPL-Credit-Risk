@@ -6,7 +6,7 @@
 [![Poetry](https://img.shields.io/badge/Dependencies-Poetry-blue)](poetry.lock)
 [![FastAPI](https://img.shields.io/badge/Serving-FastAPI-009688)](src/bnpl_credit_risk/api/)
 [![MLflow](https://img.shields.io/badge/Tracking-MLflow-0194E2)](src/bnpl_credit_risk/tracking/)
-[![Checks](https://img.shields.io/badge/Checks-pytest%20%7C%20Ruff%20%7C%20mypy-blue)](.github/workflows/api-tests.yml)
+[![CI](https://github.com/Manda404/BNPL-Credit-Risk/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
 
 ## Business problem
 
@@ -321,9 +321,9 @@ poetry check --lock
 
 Tests cover data contracts, leakage controls, training/scoring integration, API authentication, Pydantic errors, concurrency limits, lifecycle handling, model compatibility, API prediction parity and detailed CSV exports. The latest local full-suite verification passed **138 tests**.
 
-`httpx2` is included in development dependencies for Starlette's `TestClient`; `httpx` remains the HTTP client used by the API consumer and live notebook requests. After updating dependencies, restart an already running notebook kernel.
+`httpx2` is included in development dependencies for Starlette's `TestClient`; `httpx` is the HTTP client used by the live notebook requests. After updating dependencies, restart an already running notebook kernel.
 
-The [API checks workflow](.github/workflows/api-tests.yml) defines lint, type checks, the test suite and a Docker build. A configured workflow is not evidence that its remote run or deployment has already succeeded.
+The [CI workflow](.github/workflows/ci.yml) runs on every pull request and push to `main`: dependency lock check, Ruff lint and format check, mypy on the whole package, the test suite with a minimum coverage, then the API Docker build. Run the same checks locally with `make ci` before pushing.
 
 ## Project structure
 

@@ -57,7 +57,9 @@ class DataSplitPipeline:
         log = logger.bind(pipeline="pipelines.data_split")
         split_config = self.config.data_split
         strategy = split_config.strategy
-        log.info("Starting {} data split pipeline test_size={:.1%}", strategy, split_config.test_size)
+        log.info(
+            "Starting {} data split pipeline test_size={:.1%}", strategy, split_config.test_size
+        )
 
         if input_stage == "prepared":
             schema = prepared_training_input_schema(
@@ -67,9 +69,7 @@ class DataSplitPipeline:
             )
         else:
             schema = training_input_schema(self.config.data)
-        validation = BNPLDataValidator(
-            schema, self.config.data.validation.strategy
-        ).validate(df)
+        validation = BNPLDataValidator(schema, self.config.data.validation.strategy).validate(df)
         dataframe = validation.valid
 
         data_config = self.config.data
@@ -141,6 +141,8 @@ class StratifiedDataSplitPipeline(DataSplitPipeline):
         *,
         input_stage: Literal["raw", "prepared"] = "raw",
     ) -> DataSplitPipelineResult:
-        split_config = self.config.data_split.model_copy(update={"strategy": SPLIT_STRATIFIED_RANDOM})
+        split_config = self.config.data_split.model_copy(
+            update={"strategy": SPLIT_STRATIFIED_RANDOM}
+        )
         config = self.config.model_copy(update={"data_split": split_config})
         return DataSplitPipeline(self.settings, config).run(df, input_stage=input_stage)

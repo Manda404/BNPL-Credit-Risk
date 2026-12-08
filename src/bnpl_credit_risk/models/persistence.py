@@ -49,9 +49,13 @@ class ArtifactBundle:
         version_dir.mkdir(parents=True, exist_ok=True)
 
         joblib.dump(self.pipeline, version_dir / MODEL_ARTIFACT_FILENAME)
-        (version_dir / METADATA_FILENAME).write_text(json.dumps(self.metadata, indent=2, default=str))
+        (version_dir / METADATA_FILENAME).write_text(
+            json.dumps(self.metadata, indent=2, default=str)
+        )
         (version_dir / METRICS_FILENAME).write_text(json.dumps(self.metrics, indent=2, default=str))
-        (version_dir / THRESHOLD_FILENAME).write_text(json.dumps(self.threshold, indent=2, default=str))
+        (version_dir / THRESHOLD_FILENAME).write_text(
+            json.dumps(self.threshold, indent=2, default=str)
+        )
         (version_dir / FEATURE_SCHEMA_FILENAME).write_text(
             json.dumps(self.feature_schema, indent=2, default=str)
         )

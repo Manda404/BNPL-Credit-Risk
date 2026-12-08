@@ -16,10 +16,12 @@ def submission_setup(sample_df, test_config, test_settings, tmp_path):
     """Créer un jeu étiqueté et diriger tous les fichiers générés vers tmp_path."""
     source = tmp_path / "test.csv"
     sample_df.head(8).sample(frac=1, random_state=42).to_csv(source, index=False)
-    inference = test_config.inference.model_copy(update={
-        "input_path": str(source),
-        "output": test_config.inference.output.model_copy(update={"directory": str(tmp_path)}),
-    })
+    inference = test_config.inference.model_copy(
+        update={
+            "input_path": str(source),
+            "output": test_config.inference.output.model_copy(update={"directory": str(tmp_path)}),
+        }
+    )
     config = test_config.model_copy(update={"inference": inference})
     return config, test_settings, source
 
@@ -30,11 +32,16 @@ def test_submission_persists_scores_and_reconciles_labels(submission_setup, monk
     config, settings, source = submission_setup
     bundle = ArtifactBundle(
         pipeline=DummyClassifier(strategy="prior").fit([[0], [1]], [0, 1]),
-        metadata={"approved_for_inference": True}, metrics={}, feature_schema={},
-        threshold={"threshold": threshold, "risk_bands": [
-            {"name": "Low Risk", "max_probability": 0.25},
-            {"name": "High Risk", "max_probability": 1.01},
-        ]},
+        metadata={"approved_for_inference": True},
+        metrics={},
+        feature_schema={},
+        threshold={
+            "threshold": threshold,
+            "risk_bands": [
+                {"name": "Low Risk", "max_probability": 0.25},
+                {"name": "High Risk", "max_probability": 1.01},
+            ],
+        },
         version="submission-test",
     )
     bundle.save(settings.resolve(settings.artifacts_dir) / "models")

@@ -80,7 +80,10 @@ class BatchPredictor:
 
         target_column = config.data.target_column
         if target_column in df.columns:
-            log.warning("Input contains target column '{}' — dropped before scoring (not used)", target_column)
+            log.warning(
+                "Input contains target column '{}' — dropped before scoring (not used)",
+                target_column,
+            )
             df = df.drop(columns=[target_column])
 
         df = cleaner.clean(df)
@@ -128,16 +131,16 @@ class BatchPredictor:
             reports_dir.mkdir(parents=True, exist_ok=True)
             rejected_report_path = reports_dir / f"rejected_rows_{Path(output_path).stem}.csv"
             rejected_df.to_csv(rejected_report_path, index=False)
-            log.warning("Rejected {} row(s) failed validation -> {}", len(rejected_df), rejected_report_path)
+            log.warning(
+                "Rejected {} row(s) failed validation -> {}", len(rejected_df), rejected_report_path
+            )
 
         if scoreable_df.empty:
             raise InferenceError("No valid rows to score after validation")
 
         predictions = predictor.score(scoreable_df, config.data.id_column)
         output_columns = config.inference.output.columns
-        missing_output_columns = [
-            column for column in output_columns if column not in predictions
-        ]
+        missing_output_columns = [column for column in output_columns if column not in predictions]
         if missing_output_columns:
             raise InferenceError(
                 f"Configured inference output columns are unavailable: {missing_output_columns}"

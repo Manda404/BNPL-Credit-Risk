@@ -48,9 +48,7 @@ class FeatureEngineeringPipeline:
         test_engineered = builder.transform(test_df)
 
         if list(train_engineered.columns) != list(test_engineered.columns):
-            raise ValueError(
-                "Engineered train and test partitions do not have the same columns"
-            )
+            raise ValueError("Engineered train and test partitions do not have the same columns")
 
         numeric, categorical = resolve_feature_columns(
             self.config.features,

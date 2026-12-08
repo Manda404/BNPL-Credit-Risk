@@ -20,11 +20,7 @@ class BatchInferenceVisualizer:
     ) -> Figure:
         fig, axes = plt.subplots(1, 3, figsize=self._size)
 
-        band_counts = (
-            predictions["risk_band"]
-            .value_counts()
-            .reindex(risk_band_order, fill_value=0)
-        )
+        band_counts = predictions["risk_band"].value_counts().reindex(risk_band_order, fill_value=0)
         axes[0].bar(band_counts.index, band_counts.values, color="#378ADD")
         axes[0].set(
             title="Risk Band Distribution",
