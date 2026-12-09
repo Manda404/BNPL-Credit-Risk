@@ -339,3 +339,28 @@ aussi.
 Le reste de l'échange (prompt et sa version, appels au modèle, tokens, latence,
 coût) est une trace MLflow par question, dans l'expérience `bnpl_credit_risk`
 (décision D25).
+
+## 15. Agent SQL
+
+`agent/sql_agent.py` répond aux questions d'exploration en écrivant lui-même
+ses requêtes. Il a trois outils : `list_tables` (les vues et leur description),
+`describe_table` (colonnes, types et descriptions d'une vue) et `run_select` (une
+requête SELECT). Son prompt contient la couche sémantique
+(`configs/semantic_layer.yaml`), qui fait donc partie de la version du prompt.
+
+| Garde-fou | Où | Ce qu'il arrête |
+|---|---|---|
+| Rôle `agent_readonly` | Base | Toute écriture, toute table hors des 4 vues |
+| Transaction en lecture seule | Base | Une écriture cachée dans un SELECT (`WITH … DELETE`) |
+| `statement_timeout` 5 s | Base | Une requête trop longue |
+| 200 lignes au plus (`truncated`) | Outil | Un résultat trop long pour le modèle |
+| Une seule instruction SELECT / WITH | Outil | Donne au modèle une erreur claire ; ne protège rien à lui seul |
+
+Évaluation : 20 questions de référence (`tests/agent/sql_eval.yaml`), chacune avec
+la requête qui y répond. On compare les **résultats** de la dernière requête de
+l'agent avec ceux de la référence, pas le texte SQL ; l'agent doit en réussir au
+moins 90 %. L'évaluation appelle l'API Claude et ne tourne que sur demande :
+`BNPL_RUN_AGENT_EVAL=1 poetry run python -m pytest tests/agent -s --no-cov`.
+
+Démonstration :
+[notebooks/agents/sql_agent/02_sql_agent.ipynb](../../notebooks/agents/sql_agent/02_sql_agent.ipynb).

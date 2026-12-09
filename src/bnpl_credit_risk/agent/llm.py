@@ -23,6 +23,7 @@ from bnpl_credit_risk.agent.audit import AuditContext
 from bnpl_credit_risk.agent.prompts import Prompt
 from bnpl_credit_risk.agent.tools import Tool, run_tool
 from bnpl_credit_risk.data_platform.db import create_db_engine
+from bnpl_credit_risk.exceptions import ConfigError
 from bnpl_credit_risk.settings import ProjectConfig, Settings
 from bnpl_credit_risk.tracking.mlflow_tracker import MLflowTracker
 
@@ -67,7 +68,12 @@ def ask(
 ) -> Answer:
     """Let the agent answer `question`, calling its tools as often as it needs."""
     key = settings.anthropic_api_key
-    client = client or anthropic.Anthropic(api_key=key.get_secret_value() if key else None)
+    if client is None:
+        client = anthropic.Anthropic(api_key=key.get_secret_value() if key else None)
+        if not (client.api_key or client.auth_token or client.credentials):
+            raise ConfigError(
+                "No access to the Claude API: run `ant auth login`, or set ANTHROPIC_API_KEY in .env"
+            )
     context = AuditContext(audit_engine or create_db_engine(), user_name, agent, question)
     mlflow = MLflowTracker(config).tracing()
     by_name = {tool.name: tool for tool in tools}
@@ -97,7 +103,14 @@ def ask(
                     content, failed = f"Unknown tool {block.name}", True
                 else:
                     content, failed = run_tool(tool, block.input, context, mlflow)
-                calls.append({"tool": block.name, "input": block.input, "is_error": failed})
+                calls.append(
+                    {
+                        "tool": block.name,
+                        "input": block.input,
+                        "output": content,
+                        "is_error": failed,
+                    }
+                )
                 results.append(
                     {
                         "type": "tool_result",

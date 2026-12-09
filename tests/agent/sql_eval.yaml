@@ -1,0 +1,72 @@
+# Evaluation of the SQL agent (sprint S11): a question an analyst would ask, and the
+# query that answers it. The agent passes a question when its last query returns
+# the same values as the reference query, whatever its SQL text, column names,
+# column order, extra columns or rounding (tests/agent/test_sql_agent_eval.py).
+# Run on the database of make db-load && make db-score.
+
+- question: How many applications are in the database?
+  sql: SELECT count(*) FROM v_portfolio
+
+- question: How many customers are there in each country?
+  sql: SELECT country, count(*) FROM v_customer_masked GROUP BY country
+
+- question: What is the observed default rate over all applications?
+  sql: SELECT avg(default_flag::int) FROM v_portfolio
+
+- question: What is the observed default rate of each product category?
+  sql: SELECT category, avg(default_flag::int) FROM v_portfolio GROUP BY category
+
+- question: What is the average amount financed for each number of installments?
+  sql: SELECT bnpl_installments, avg(purchase_amount) FROM v_portfolio GROUP BY bnpl_installments
+
+- question: How many applications has the model scored?
+  sql: SELECT count(*) FROM v_portfolio WHERE pd IS NOT NULL
+
+- question: Which model version made the predictions?
+  sql: SELECT DISTINCT model_version FROM v_portfolio WHERE model_version IS NOT NULL
+
+- question: How many scored applications did the model reject?
+  sql: SELECT count(*) FROM v_portfolio WHERE decision = 'reject'
+
+- question: For the scored applications, what are the average predicted PD and the observed default rate in each country?
+  sql: |
+    SELECT country, avg(pd), avg(default_flag::int)
+    FROM v_portfolio WHERE pd IS NOT NULL GROUP BY country
+
+- question: What is the total amount financed in each country?
+  sql: SELECT country, sum(purchase_amount) FROM v_portfolio GROUP BY country
+
+- question: Which 5 merchants financed the largest total amount, and how much?
+  sql: |
+    SELECT merchant, sum(purchase_amount) AS total FROM v_portfolio
+    GROUP BY merchant ORDER BY total DESC LIMIT 5
+
+- question: How many applications were made in 2024?
+  sql: SELECT count(*) FROM v_portfolio WHERE extract(year FROM transaction_date) = 2024
+
+- question: What is the average credit score for each employment type?
+  sql: SELECT employment_type, avg(credit_score) FROM v_application_features GROUP BY employment_type
+
+- question: What is the average debt-to-income ratio of the customers who defaulted, and of those who did not?
+  sql: |
+    SELECT p.default_flag, avg(f.debt_to_income_ratio)
+    FROM v_portfolio p JOIN v_application_features f USING (application_id)
+    GROUP BY p.default_flag
+
+- question: How many predictions have a known outcome, and what is their observed default rate?
+  sql: SELECT count(*), avg(default_flag::int) FROM v_matured_predictions
+
+- question: How many scored applications have a PD above 50 %?
+  sql: SELECT count(*) FROM v_portfolio WHERE pd > 0.5
+
+- question: Which 10 scored applications have the highest PD? Give their id and PD.
+  sql: SELECT application_id, pd FROM v_portfolio WHERE pd IS NOT NULL ORDER BY pd DESC LIMIT 10
+
+- question: How many customers signed up in 2023?
+  sql: SELECT count(*) FROM v_customer_masked WHERE extract(year FROM signup_date) = 2023
+
+- question: How many customers prefer each contact channel?
+  sql: SELECT preferred_channel, count(*) FROM v_customer_masked GROUP BY preferred_channel
+
+- question: What is the average monthly income in each country?
+  sql: SELECT location, avg(monthly_income) FROM v_application_features GROUP BY location

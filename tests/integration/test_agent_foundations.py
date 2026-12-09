@@ -3,6 +3,7 @@ a trace in MLflow. The Claude API is replaced by a client that plays back answer
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -109,9 +110,13 @@ def test_a_tool_call_leaves_an_audit_row_and_an_mlflow_trace(
     answer = ask_with(None, engine, test_settings, tracked_config)
 
     assert answer.text == "1038 applications (v_portfolio, model v1)."
-    assert answer.tool_calls == [
-        {"tool": "count_rows", "input": {"view": "v_portfolio"}, "is_error": False}
-    ]
+    (call,) = answer.tool_calls
+    assert (call["tool"], call["input"], call["is_error"]) == (
+        "count_rows",
+        {"view": "v_portfolio"},
+        False,
+    )
+    assert json.loads(call["output"])["data"] == 1038
     assert audit_rows(engine) == [
         {
             "user_name": "analyst",
