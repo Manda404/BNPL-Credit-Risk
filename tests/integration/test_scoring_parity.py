@@ -1,4 +1,5 @@
-"""Scoring from the database (sprint S6): same score as from the CSV, unseen rows only."""
+"""Scoring from the database (S6): same score as from the CSV, unseen rows only;
+and the SHAP explanation stored for each prediction (S7)."""
 
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ import pytest
 from sqlalchemy import text
 
 from bnpl_credit_risk.data_platform.db import SCHEMA
+from bnpl_credit_risk.data_platform.explanations import explain_database
 from bnpl_credit_risk.data_platform.ingestion import load_database
 from bnpl_credit_risk.data_platform.scoring import score_database
 from bnpl_credit_risk.exceptions import InferenceError
@@ -104,3 +106,19 @@ def test_refuses_a_model_the_database_does_not_know(engine, fitted_model, test_s
     _publish(fitted_model, test_settings, config)  # no split.json, no make db-load
     with pytest.raises(InferenceError, match="not in the database"):
         score_database(test_settings, config, engine)
+
+
+def test_stores_the_top_shap_contributions_of_each_prediction(loaded, test_settings, config):
+    score_database(test_settings, config, loaded)
+    report = explain_database(test_settings, config, loaded)
+    again = explain_database(test_settings, config, loaded)
+
+    with loaded.connect() as connection:
+        ranks = pd.read_sql(
+            text(f"SELECT prediction_id, rank, contribution FROM {SCHEMA}.explanation"),
+            connection,
+        )
+    assert report["explained"] == 50 and again["explained"] == 0
+    assert report["additivity_gap"] < 1e-6
+    ranks_per_prediction = ranks.groupby("prediction_id")["rank"].apply(sorted)
+    assert ranks_per_prediction.map(lambda r: r == [1, 2, 3, 4, 5]).all()

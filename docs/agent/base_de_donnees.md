@@ -252,3 +252,31 @@ make db-score   # relançable : ne score que ce qui ne l'a pas encore été
 5. affiche la calibration du modèle sur les prédictions dont le résultat est
    connu (`v_matured_predictions`) : PD moyenne, taux de défaut observé et ECE.
 
+## 11. Expliquer les prédictions
+
+```bash
+make db-explain   # relançable : n'explique que les prédictions qui ne le sont pas encore
+```
+
+`make db-explain` (`data_platform/explanations.py`) calcule les contributions SHAP
+natives du modèle approuvé (`explain/shap_explainer.py`, sans nouvelle
+dépendance) et range les 5 plus fortes de chaque prédiction dans `explanation`
+(`method = 'shap'`, `rank` 1 à 5). Avant d'écrire, il vérifie que valeur de base +
+contributions redonnent la PD stockée ; sinon il refuse.
+
+Le module `explain` fournit aussi, pour l'agent explicabilité : les phrases
+lisibles (3 à 5, la dernière rappelant qu'une contribution n'est pas une cause),
+le contrefactuel limité au montant et au nombre d'échéances (jamais l'âge ni le
+pays), l'importance par permutation, les interactions SHAP, les courbes ICE et
+la dépendance partielle, et l'accord des méthodes sur le top 3. Démonstration :
+[notebooks/agents/explainability_agent/01_explanations.ipynb](../../notebooks/agents/explainability_agent/01_explanations.ipynb).
+
+**Constat sur le modèle actuel** : le score de crédit porte l'essentiel de la PD
+et le montant la fait à peine bouger ; le nombre d'échéances n'est pas une
+variable du modèle. Sur 785 demandes au-dessus du seuil, une seule passe
+dessous en réduisant le montant. L'agent devra le dire, et non inventer un
+levier.
+
+`explanation` n'est pas encore lisible par `agent_readonly` : l'agent
+explicabilité y accédera par ses outils (sprint 12).
+
