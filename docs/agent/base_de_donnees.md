@@ -145,11 +145,11 @@ anciens découpages restent en base : on sait toujours quels clients la v1 a vus
 même après la v2. L'empreinte ne dépend pas de l'ordre des lignes, et un seul
 client qui change de côté la change.
 
-**Le modèle approuvé actuel** (`2026-08-28_131115`) a été publié avant ce
-mécanisme : il n'a pas de `split.json`. Ses chiffres (9 310 / 1 035 lignes) ne
-correspondent même pas aux fichiers actuels (9 307 / 1 038). On ne peut donc pas
-savoir quels clients il a vus. Il faudra le republier (notebooks 05-06) avant de
-le brancher sur la plateforme.
+**Le modèle approuvé actuel** (`2026-12-08_222133`) a son `split.json` : il a
+appris sur les 9 307 demandes du découpage `049a36aebb222597`, et ne score que
+les 1 038 autres. L'ancien modèle (`2026-08-28_131115`), publié avant ce
+mécanisme, reste sur disque mais n'est pas en base : on ne sait pas quels
+clients il a vus.
 
 ## 6. Rôles et droits
 
@@ -228,3 +228,27 @@ make db-load                    # relançable à volonté
 Résultat actuel : 10 345 demandes, 77 355 échéances, découpage
 `049a36aebb222597` (9 307 train / 1 038 test). Le modèle approuvé n'est pas
 enregistré tant qu'il n'est pas republié (section 5).
+
+## 10. Scorer depuis la base
+
+```bash
+make db-score   # relançable : ne score que ce qui ne l'a pas encore été
+```
+
+`make db-score` (`data_platform/scoring.py`) :
+
+1. charge le modèle approuvé (`artifacts/models/latest.json`) et vérifie qu'il est
+   en base (`model_version`) : sinon il refuse, car on ne saurait pas quels
+   clients il a vus. Il faut alors le republier (notebooks 05-06) puis
+   `make db-load` ;
+2. lit les colonnes brutes dans `v_application_features`, **sans recalcul en
+   SQL**, pour les demandes que le modèle n'a jamais vues et qu'il n'a pas
+   encore scorées ;
+3. les score par **le même chemin que le scoring batch des CSV**
+   (`BatchPredictor.score_frame` : nettoyage, retrait des fuites, validation,
+   modèle) ; un test vérifie que les probabilités sont identiques au bit près ;
+4. écrit dans `prediction` : PD, décision (`reject` si PD ≥ seuil, sinon
+   `approve`), seuil et version du modèle ;
+5. affiche la calibration du modèle sur les prédictions dont le résultat est
+   connu (`v_matured_predictions`) : PD moyenne, taux de défaut observé et ECE.
+

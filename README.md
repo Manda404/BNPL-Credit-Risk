@@ -162,25 +162,23 @@ The API serves **`application_risk` only**. It rejects extra request fields, inc
 
 ## Published model snapshot
 
-The following values come from the locally published **`2026-08-28_131115`** artifact, produced by the training and evaluation notebooks before the workflow was renumbered. They describe this run, not every future model or a production performance guarantee.
+The following values come from the locally published **`2026-12-08_222133`** artifact, produced by notebooks 05 and 06 on the chronological split of `configs/data_split.yaml` with the 6 features selected in notebook 04 (`credit_score`, `monthly_income`, `debt_to_income_ratio`, `purchase_amount`, `age`, `employment_type`). They describe this run, not every future model or a production performance guarantee.
 
 | Item | Value |
 |---|---|
-| Selected algorithm | CatBoost |
+| Selected algorithm | CatBoost (out-of-fold ROC-AUC 0.709; LightGBM 0.704, XGBoost 0.699) |
 | Scope | `application_risk` |
-| Development / reserved test rows | 9,310 / 1,035 |
-| Test ROC-AUC | 0.7144 |
-| Test PR-AUC | 0.5842 |
-| Test precision / recall | 0.4875 / 0.9208 |
-| Test F1 | 0.6375 |
-| Test Brier score | 0.2051 |
-| Decision threshold | 0.293952 — best F1 on development out-of-fold predictions |
+| Development / reserved test rows | 9,307 / 1,038 |
+| Test ROC-AUC | 0.7323 |
+| Test PR-AUC | 0.5778 |
+| Test precision / recall | 0.5032 / 0.9587 |
+| Test F1 | 0.6600 |
+| Test Brier score | 0.1988 |
+| Decision threshold | 0.275914 — best F1 on development out-of-fold predictions |
 
-**Business interpretation:** on this reserved test set, the model flags about **92 out of 100 actual defaults**. Among every 100 applications flagged, about **49 actually default** and **51 repay**. This operating point catches most defaults but would create substantial unnecessary declines if every alert automatically triggered rejection.
+**Business interpretation:** on this reserved test set, the model flags about **96 out of 100 actual defaults**. Among every 100 applications flagged, about **50 actually default** and **50 repay**. This operating point catches most defaults but would create substantial unnecessary declines if every alert automatically triggered rejection.
 
 Business impact has not been measured in a live lending workflow; notebook 07 replays the test period instead (see below).
-
-The metrics above were measured on the former stratified notebook split, with 10 input features. The notebook workflow now uses a chronological holdout (`configs/data_split.yaml`) and the 6 features selected in notebook 04: `credit_score`, `monthly_income`, `debt_to_income_ratio`, `purchase_amount`, `age` and `employment_type`. On that setup the latest benchmark again selects CatBoost, with an out-of-fold ROC-AUC of 0.709 (LightGBM 0.704, XGBoost 0.699). Rerun notebook 06 and its publication cell to evaluate and serve this model.
 
 Inspect the active artifact's metadata and metrics, or use authenticated `GET /v1/model` for the version and threshold currently served by the API.
 
@@ -325,7 +323,7 @@ Set the API key as shown above and pin a version present in your local artifact 
 
 ```bash
 # Replace this with the exact approved version you want to serve.
-export BNPL_API_MODEL_VERSION=2026-08-28_131115
+export BNPL_API_MODEL_VERSION=2026-12-08_222133
 docker compose -f docker-compose.api.yml up --build -d
 ```
 

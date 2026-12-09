@@ -62,68 +62,10 @@ class BatchPredictor:
         log = logger.bind(pipeline="inference.batch")
         config, settings = self._config, self._settings
 
-        models_dir = settings.resolve(settings.artifacts_dir) / "models"
-        predictor = Predictor.load(models_dir, model_version)
-        log.info("Loaded model version={} for batch scoring", predictor.bundle.version)
-        if config.inference.require_approved_model and not predictor.bundle.metadata.get(
-            "approved_for_inference", False
-        ):
-            raise InferenceError(
-                f"Model version '{predictor.bundle.version}' is not approved for inference. "
-                "Complete notebook 06 and publish the approved model first."
-            )
-
-        loader = BNPLDataLoader(settings, config.data)
-        cleaner = BNPLDataCleaner(config.data)
-        df = loader.load_raw(input_path)
+        predictor = self.load_predictor(model_version)
+        df = BNPLDataLoader(settings, config.data).load_raw(input_path)
         n_input = len(df)
-
-        target_column = config.data.target_column
-        if target_column in df.columns:
-            log.warning(
-                "Input contains target column '{}' — dropped before scoring (not used)",
-                target_column,
-            )
-            df = df.drop(columns=[target_column])
-
-        df = cleaner.clean(df)
-
-        leakage_result = BNPLLeakageGuard(
-            config.features,
-            config.model.risk_scope,
-        ).apply(df)
-        df = leakage_result.cleaned
-        if leakage_result.removed_columns:
-            log.warning(
-                "Removed leakage columns before inference: {}",
-                leakage_result.removed_columns,
-            )
-
-        schema = inference_input_schema(
-            config.data,
-            config.features,
-            config.model.risk_scope,
-        )
-        strategy = config.inference.validation.strategy
-        validator = BNPLDataValidator(schema, strategy)
-        try:
-            validation_result = validator.validate(df)
-        except DataValidationError as exc:
-            log.error("Batch inference aborted: {}", exc)
-            raise
-
-        scoreable_df = validation_result.valid
-        rejected_df = validation_result.invalid
-
-        artifact_features = predictor.bundle.feature_schema.get("input_features", [])
-        missing_artifact_features = [
-            feature for feature in artifact_features if feature not in scoreable_df
-        ]
-        if missing_artifact_features:
-            raise InferenceError(
-                "Input does not satisfy the published model feature contract: "
-                f"missing {missing_artifact_features}"
-            )
+        predictions, rejected_df = self.score_frame(df, predictor)
 
         rejected_report_path = None
         if len(rejected_df):
@@ -134,11 +76,9 @@ class BatchPredictor:
             log.warning(
                 "Rejected {} row(s) failed validation -> {}", len(rejected_df), rejected_report_path
             )
-
-        if scoreable_df.empty:
+        if predictions.empty:
             raise InferenceError("No valid rows to score after validation")
 
-        predictions = predictor.score(scoreable_df, config.data.id_column)
         output_columns = config.inference.output.columns
         missing_output_columns = [column for column in output_columns if column not in predictions]
         if missing_output_columns:
@@ -171,6 +111,81 @@ class BatchPredictor:
             rejected_report_path=rejected_report_path,
             risk_band_distribution=risk_band_distribution,
         )
+
+    def load_predictor(self, model_version: str = "latest") -> Predictor:
+        """Load a published model, refusing one not approved when the config requires it."""
+        settings = self._settings
+        predictor = Predictor.load(
+            settings.resolve(settings.artifacts_dir) / "models", model_version
+        )
+        logger.bind(pipeline="inference.batch").info(
+            "Loaded model version={} for batch scoring", predictor.bundle.version
+        )
+        if self._config.inference.require_approved_model and not predictor.bundle.metadata.get(
+            "approved_for_inference", False
+        ):
+            raise InferenceError(
+                f"Model version '{predictor.bundle.version}' is not approved for inference. "
+                "Complete notebook 06 and publish the approved model first."
+            )
+        return predictor
+
+    def score_frame(
+        self, df: pd.DataFrame, predictor: Predictor
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """Clean, guard against leakage, validate and score raw application rows.
+
+        The one scoring path for files and for the database. Returns the predictions
+        (Predictor.score columns; empty when no row is valid) and the rejected rows."""
+        log = logger.bind(pipeline="inference.batch")
+        config = self._config
+
+        target_column = config.data.target_column
+        if target_column in df.columns:
+            log.warning(
+                "Input contains target column '{}' — dropped before scoring (not used)",
+                target_column,
+            )
+            df = df.drop(columns=[target_column])
+
+        df = BNPLDataCleaner(config.data).clean(df)
+
+        leakage_result = BNPLLeakageGuard(
+            config.features,
+            config.model.risk_scope,
+        ).apply(df)
+        df = leakage_result.cleaned
+        if leakage_result.removed_columns:
+            log.warning(
+                "Removed leakage columns before inference: {}",
+                leakage_result.removed_columns,
+            )
+
+        schema = inference_input_schema(
+            config.data,
+            config.features,
+            config.model.risk_scope,
+        )
+        validator = BNPLDataValidator(schema, config.inference.validation.strategy)
+        try:
+            validation_result = validator.validate(df)
+        except DataValidationError as exc:
+            log.error("Batch inference aborted: {}", exc)
+            raise
+
+        scoreable_df = validation_result.valid
+        artifact_features = predictor.bundle.feature_schema.get("input_features", [])
+        missing_artifact_features = [
+            feature for feature in artifact_features if feature not in scoreable_df
+        ]
+        if missing_artifact_features:
+            raise InferenceError(
+                "Input does not satisfy the published model feature contract: "
+                f"missing {missing_artifact_features}"
+            )
+        if scoreable_df.empty:  # the caller reports the rejected rows, then stops
+            return pd.DataFrame(), validation_result.invalid
+        return predictor.score(scoreable_df, config.data.id_column), validation_result.invalid
 
     @staticmethod
     def write_atomic(df: pd.DataFrame, output_path: Path, *, fmt: str = "csv") -> None:

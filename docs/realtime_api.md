@@ -115,7 +115,7 @@ URL arbitraire. Les sorties HTTP utilisent `Cache-Control: no-store`.
 ## Déploiement conteneurisé
 
 ```bash
-export BNPL_API_MODEL_VERSION=2026-08-28_131115  # Remplacer par la version approuvée à servir.
+export BNPL_API_MODEL_VERSION=2026-12-08_222133  # Remplacer par la version approuvée à servir.
 # BNPL_API_API_KEY doit aussi être défini dans le shell ou .env.
 docker compose -f docker-compose.api.yml up --build -d
 curl --fail http://127.0.0.1:8000/health/ready
