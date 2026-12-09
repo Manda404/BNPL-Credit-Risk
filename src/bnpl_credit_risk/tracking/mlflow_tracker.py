@@ -187,6 +187,27 @@ class MLflowTracker:
             mlflow.log_artifacts(str(path), artifact_path="benchmark_bundle")
         self._reference(path, run_id, "model_comparison")
 
+    def log_monitoring_report(self, report: dict[str, Any]) -> str | None:
+        """One run per monitoring report (data_platform/monitoring.py): a metric per
+        mature cohort, the whole report as JSON. Returns the run id."""
+        if not self.enabled:
+            return None
+        mlflow = self._mlflow()
+        self._configure(mlflow)
+        name = f"monitoring {report['model_version']} as of {report['as_of']}"
+        tags = self._tags("monitoring", model_version=report["model_version"])
+        with mlflow.start_run(run_name=name, tags=tags) as run:
+            for cohort in report["cohorts"]:
+                if not cohort["mature"]:
+                    continue
+                prefix = f"cohort_{cohort['cohort'][:7]}"
+                for key in ("roc_auc", "ks", "ece", "max_psi", "loss_ratio"):
+                    if cohort[key] is not None:
+                        mlflow.log_metric(f"{prefix}.{key}", cohort[key])
+            mlflow.log_metric("alerts", len(report["alerts"]))
+            mlflow.log_dict(report, "monitoring_report.json")
+        return str(run.info.run_id)
+
     def log_approved_model(
         self,
         *,

@@ -13,6 +13,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -246,6 +247,24 @@ class Explanation(Base):
     feature: Mapped[str] = mapped_column(String(64))
     feature_value: Mapped[str] = mapped_column(String(64))
     contribution: Mapped[float] = mapped_column(Float)
+
+
+class MonitoringReport(Base):
+    """One cohort (month of application) of one monitoring run: how the model did on
+    it, once all its outcomes are known (data_platform/monitoring.py)."""
+
+    __tablename__ = "monitoring_report"
+
+    model_version: Mapped[str] = mapped_column(
+        ForeignKey("model_version.model_version"), primary_key=True
+    )
+    as_of: Mapped[date] = mapped_column(Date, primary_key=True)
+    cohort: Mapped[date] = mapped_column(Date, primary_key=True)
+    applications: Mapped[int] = mapped_column(Integer)
+    mature: Mapped[bool] = mapped_column(Boolean)
+    metrics: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    alerts: Mapped[list[str]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 # --------------------------------------------------------------------------- #

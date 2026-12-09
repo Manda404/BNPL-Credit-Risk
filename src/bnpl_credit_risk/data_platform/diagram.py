@@ -56,6 +56,7 @@ LAYOUT = {
     "explanation": (3, 2, "model"),
     "prediction": (4, 2, "model"),
     "model_version": (5, 2, "split"),
+    "monitoring_report": (5, 3, "model"),
 }
 
 BOX_WIDTH = 4.7

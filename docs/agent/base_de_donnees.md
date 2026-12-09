@@ -280,3 +280,49 @@ levier.
 `explanation` n'est pas encore lisible par `agent_readonly` : l'agent
 explicabilité y accédera par ses outils (sprint 12).
 
+## 12. Analyses de portefeuille et campagnes
+
+`data_platform/analytics.py` expose trois outils pour l'agent décision. Ils
+lisent **seulement les vues**, avec le rôle `agent_readonly`, et appellent les
+fonctions métier du notebook 07 (`evaluation/business_value.py`) sans les
+réécrire. Chacun renvoie les chiffres, les hypothèses, la version du modèle, les
+vues lues et des notes de lecture.
+
+| Outil | Ce qu'il calcule |
+|---|---|
+| `portfolio_forecast` | Le P&L prévu des demandes scorées avec la politique du notebook 07 (« Expected profit > 0 ») : **identique au tableau *Forecast* du notebook 07** (171 prêts approuvés, 22 039,96 de profit net pour le modèle actuel) |
+| `segment_analysis(by, filters)` | Par groupe (pays, catégorie, marchand, échéances, emploi, décision) : PD moyenne et dispersion, défaut observé, exposition, perte attendue, profit attendu, taux d'approbation. Toute autre colonne est refusée. |
+| `simulate_campaign(targets, uplift, cost_per_contact)` | Gain attendu d'une relance si elle baisse la PD de `uplift`, intervalle à 90 %, probabilité de perte, sensibilité à 5 / 15 / 30 %, et un groupe témoin tiré au hasard (10 %) |
+
+Démonstration :
+[notebooks/agents/decision_agent/01_portfolio_and_campaigns.ipynb](../../notebooks/agents/decision_agent/01_portfolio_and_campaigns.ipynb).
+
+## 13. Surveillance du modèle
+
+`make db-monitor` (`data_platform/monitoring.py`) mesure le modèle approuvé sur
+les prêts dont on connaît l'issue, **cohorte par cohorte** (mois de la demande).
+Une cohorte n'est mesurée que lorsque **tous** ses prêts ont atteint leur
+dernière échéance (`observed_at`) à la date `as_of` : dans une cohorte en cours,
+on ne connaîtrait que les prêts courts, ce qui fausserait tout. Une date `as_of`
+passée rejoue ce que le rapport aurait dit ce jour-là.
+
+| Mesure | Contre quoi | Alerte (`configs/data.yaml`) |
+|---|---|---|
+| ROC-AUC, KS | — | ROC-AUC < `monitoring.min_roc_auc` (0,65) |
+| Erreur de calibration (ECE) | PD prédite contre défaut observé | > `monitoring.max_ece` (0,10) |
+| Perte réalisée / perte prédite | Σ PD × perte contre Σ défaut × perte | écart > `monitoring.max_loss_gap` (25 %) |
+| PSI de chaque variable | Lignes d'entraînement du modèle | ≥ `drift.critical_psi` (0,25) |
+
+Une cohorte de moins de `monitoring.min_cohort_size` (100) prêts est mesurée mais
+ne déclenche pas d'alerte : à cette taille, les écarts sont du bruit. Une alerte
+demande une revue humaine ; **elle ne réentraîne jamais le modèle**.
+
+Le rapport est écrit dans la table `monitoring_report` (une ligne par cohorte ;
+relancer le même jour remplace le rapport du jour) et dans MLflow (un run
+« monitoring … » par rapport, avec une métrique par cohorte et le rapport en
+JSON). Pour le modèle actuel : 2 cohortes mûres (novembre et décembre 2024),
+ROC-AUC 0,733 et 0,732, ECE 0,03, perte réalisée à moins de 2 % de la perte
+prédite, aucune variable en dérive, aucune alerte.
+
+Démonstration :
+[notebooks/agents/monitoring/01_model_monitoring.ipynb](../../notebooks/agents/monitoring/01_model_monitoring.ipynb).

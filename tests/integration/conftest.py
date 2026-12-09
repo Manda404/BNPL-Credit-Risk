@@ -22,7 +22,9 @@ from sqlalchemy.exc import OperationalError
 from bnpl_credit_risk.constants import LATEST_POINTER_FILENAME, SPLIT_FILENAME
 from bnpl_credit_risk.data.partitioning import model_split_record
 from bnpl_credit_risk.data_platform.db import SCHEMA, create_db_engine, server_version
+from bnpl_credit_risk.data_platform.ingestion import load_database
 from bnpl_credit_risk.data_platform.models import Base
+from bnpl_credit_risk.models.persistence import ArtifactBundle
 from bnpl_credit_risk.settings import get_settings, project_root
 
 TEST_DATABASE = "bnpl_test"
@@ -114,3 +116,27 @@ def split(sample_df: pd.DataFrame, tmp_path: Path) -> dict:
     (models / "v1" / "metadata.json").write_text(json.dumps({"algorithm": "XGBoost"}))
     (models / "v1" / SPLIT_FILENAME).write_text(json.dumps(record))
     return record
+
+
+@pytest.fixture
+def published_model(fitted_model, test_settings, config) -> None:
+    """Publish an approved model `v1` as notebook 06 does; its split.json comes from
+    the `split` fixture (150 train, 50 test)."""
+    ArtifactBundle(
+        pipeline=fitted_model,
+        metadata={"approved_for_inference": True, "algorithm": "XGBoost"},
+        metrics={},
+        threshold={
+            "threshold": 0.5,
+            "risk_bands": [band.model_dump() for band in config.training.risk_bands],
+        },
+        feature_schema={"input_features": fitted_model.feature_names},
+        version="v1",
+    ).save(test_settings.resolve(test_settings.artifacts_dir) / "models")
+
+
+@pytest.fixture
+def loaded(engine, split, published_model, test_settings, config):
+    """The sample loaded in the test database, with the approved model `v1` and its split."""
+    load_database(test_settings, config, engine)
+    return engine

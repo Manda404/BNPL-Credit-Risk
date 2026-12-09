@@ -9,34 +9,9 @@ from sqlalchemy import text
 
 from bnpl_credit_risk.data_platform.db import SCHEMA
 from bnpl_credit_risk.data_platform.explanations import explain_database
-from bnpl_credit_risk.data_platform.ingestion import load_database
 from bnpl_credit_risk.data_platform.scoring import score_database
 from bnpl_credit_risk.exceptions import InferenceError
 from bnpl_credit_risk.inference.batch import BatchPredictor
-from bnpl_credit_risk.models.persistence import ArtifactBundle
-
-
-def _publish(fitted_model, test_settings, test_config) -> None:
-    """Publish an approved model `v1` as notebook 06 does; its split.json comes from
-    the `split` fixture (150 train, 50 test)."""
-    ArtifactBundle(
-        pipeline=fitted_model,
-        metadata={"approved_for_inference": True, "algorithm": "XGBoost"},
-        metrics={},
-        threshold={
-            "threshold": 0.5,
-            "risk_bands": [band.model_dump() for band in test_config.training.risk_bands],
-        },
-        feature_schema={"input_features": fitted_model.feature_names},
-        version="v1",
-    ).save(test_settings.resolve(test_settings.artifacts_dir) / "models")
-
-
-@pytest.fixture
-def loaded(engine, fitted_model, test_settings, config, split):
-    _publish(fitted_model, test_settings, config)
-    load_database(test_settings, config, engine)
-    return engine
 
 
 def _predictions(engine) -> pd.DataFrame:
@@ -102,8 +77,8 @@ def test_reports_calibration_on_known_outcomes(loaded, test_settings, config, sa
     assert 0 <= calibration["expected_calibration_error"] <= 1
 
 
-def test_refuses_a_model_the_database_does_not_know(engine, fitted_model, test_settings, config):
-    _publish(fitted_model, test_settings, config)  # no split.json, no make db-load
+def test_refuses_a_model_the_database_does_not_know(engine, published_model, test_settings, config):
+    # The model is published without split.json and make db-load never ran.
     with pytest.raises(InferenceError, match="not in the database"):
         score_database(test_settings, config, engine)
 

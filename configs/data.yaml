@@ -17,6 +17,14 @@ drift:
   critical_psi: 0.25
   recent_fraction: 0.20
 
+# Monitoring of the approved model on mature cohorts (make db-monitor). Feature
+# drift alerts at drift.critical_psi. An alert asks for a review, never retrains.
+monitoring:
+  min_cohort_size: 100 # below it, figures are noise: reported, never alerted on
+  min_roc_auc: 0.65 # the approved model reaches 0.73 on its test set
+  max_ece: 0.10
+  max_loss_gap: 0.25 # realized credit loss more than 25% away from the predicted one
+
 id_column: user_id
 target_column: default_flag
 date_column: transaction_date

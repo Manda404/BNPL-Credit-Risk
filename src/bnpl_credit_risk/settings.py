@@ -121,11 +121,22 @@ class DriftConfig(BaseModel):
         return self
 
 
+class MonitoringConfig(BaseModel):
+    """Alert thresholds of the monitoring report: an alert asks for a review, never
+    retrains the model."""
+
+    min_cohort_size: int = Field(ge=1)
+    min_roc_auc: float = Field(gt=0.5, lt=1)
+    max_ece: float = Field(gt=0, lt=1)
+    max_loss_gap: float = Field(gt=0)  # |realized / predicted credit loss - 1|
+
+
 class DataConfig(BaseModel):
     validation: ValidationPolicyConfig
     quality_report: DataQualityConfig
     exploratory_analysis: ExploratoryAnalysisConfig
     drift: DriftConfig
+    monitoring: MonitoringConfig
     id_column: str
     target_column: str
     date_column: str

@@ -356,7 +356,7 @@ The [CI workflow](.github/workflows/ci.yml) runs on every pull request and push 
 configs/                         Versioned data, model and pipeline configuration
 notebooks/
 ├── machine_learning/            Model workflow: 00 through 09
-└── agents/                      One folder per agent: sql_agent/ (database checks), explainability_agent/ (SHAP, counterfactuals)
+└── agents/                      One folder per agent: sql_agent/, explainability_agent/, decision_agent/, monitoring/
 src/bnpl_credit_risk/
 ├── api/                         FastAPI app, schemas, service and middleware
 ├── data/                        Loading, cleaning, validation, splitting and drift

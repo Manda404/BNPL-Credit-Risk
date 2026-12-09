@@ -1,5 +1,5 @@
 .PHONY: install lint format format-check typecheck test ci predict-batch clean serve-api test-api \
-	db-up db-down db-reset db-migrate db-load db-score db-explain db-psql db-diagram
+	db-up db-down db-reset db-migrate db-load db-score db-explain db-monitor db-psql db-diagram
 
 install:
 	poetry install
@@ -62,6 +62,9 @@ db-score:
 
 db-explain:
 	poetry run python -m bnpl_credit_risk.data_platform.explanations
+
+db-monitor:
+	poetry run python -m bnpl_credit_risk.data_platform.monitoring
 
 db-psql:
 	$(DB_COMPOSE) exec postgres psql -U bnpl_owner -d bnpl

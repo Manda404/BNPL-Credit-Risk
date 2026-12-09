@@ -27,6 +27,7 @@ EXPECTED_TABLES = {
     "installment_schedule",
     "prediction",
     "explanation",
+    "monitoring_report",
     "campaign",
     "campaign_target",
     "contact_history",
