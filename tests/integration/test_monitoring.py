@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import date
-from pathlib import Path
 
 import pytest
 from sqlalchemy import text
@@ -14,18 +13,11 @@ from bnpl_credit_risk.data_platform.scoring import score_database
 
 
 @pytest.fixture
-def monitoring_config(config, tmp_path: Path):
-    """Every cohort judged (the sample's cohorts hold 1 to 5 loans), MLflow in tmp_path."""
-    monitoring = config.data.monitoring.model_copy(update={"min_cohort_size": 1})
-    mlflow = config.training.mlflow.model_copy(
-        update={"enabled": True, "directory": str(tmp_path / "mlruns")}
-    )
-    return config.model_copy(
-        update={
-            "data": config.data.model_copy(update={"monitoring": monitoring}),
-            "training": config.training.model_copy(update={"mlflow": mlflow}),
-        }
-    )
+def monitoring_config(tracked_config):
+    """Every cohort judged: the sample's cohorts hold 1 to 5 loans."""
+    monitoring = tracked_config.data.monitoring.model_copy(update={"min_cohort_size": 1})
+    data = tracked_config.data.model_copy(update={"monitoring": monitoring})
+    return tracked_config.model_copy(update={"data": data})
 
 
 def test_cohorts_are_not_measured_before_their_outcomes_are_known(
@@ -42,9 +34,8 @@ def test_cohorts_are_not_measured_before_their_outcomes_are_known(
 
 
 def test_report_is_written_to_the_database_and_mlflow(
-    loaded, test_settings, monitoring_config, monkeypatch
+    loaded, test_settings, monitoring_config
 ) -> None:
-    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
     score_database(test_settings, monitoring_config, loaded)
 
     monitor_database(test_settings, monitoring_config, loaded)
@@ -66,10 +57,7 @@ def test_report_is_written_to_the_database_and_mlflow(
     assert logged == {key: value for key, value in report.items() if key != "mlflow_run_id"}
 
 
-def test_injected_drift_triggers_an_alert(
-    loaded, test_settings, monitoring_config, monkeypatch
-) -> None:
-    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+def test_injected_drift_triggers_an_alert(loaded, test_settings, monitoring_config) -> None:
     # Every customer the model has not seen now has the lowest possible credit score.
     with loaded.begin() as connection:
         connection.execute(

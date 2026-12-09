@@ -102,6 +102,17 @@ def config(test_config, tmp_path: Path):
 
 
 @pytest.fixture
+def tracked_config(config, tmp_path: Path, monkeypatch):
+    """`config` with MLflow tracking on, in tmp_path/mlruns."""
+    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+    mlflow = config.training.mlflow.model_copy(
+        update={"enabled": True, "directory": str(tmp_path / "mlruns")}
+    )
+    training = config.training.model_copy(update={"mlflow": mlflow})
+    return config.model_copy(update={"training": training})
+
+
+@pytest.fixture
 def split(sample_df: pd.DataFrame, tmp_path: Path) -> dict:
     """train.csv / test.csv as notebook 01 writes them, and an approved model trained on them."""
     raw = tmp_path / "raw"

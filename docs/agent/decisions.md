@@ -30,16 +30,16 @@ tranchée avant le sprint indiqué.
 | D20 | 2026-12-09 | Explicabilité | SHAP natif (TreeSHAP exact) comme méthode locale ; LIME reporté (nouvelle dépendance, résultat aléatoire, 6 variables seulement) ; accord des méthodes mesuré sur le top 3 global (SHAP, permutation, importance native) ; contrefactuels limités au montant et aux échéances | Pas de dépendance sans gain ; ne jamais proposer l'âge ou le pays comme levier |
 | D21 | 2026-12-09 | Analyses et campagnes | Les outils de l'agent décision lisent les vues avec `agent_readonly` et appellent `business_value` ; la relance est simulée avec `campaign_forecast` (gain attendu) et un tirage des défauts à partir des PD, avec et sans relance (intervalle) ; la sensibilité porte sur l'uplift ; le coût de contact est un argument explicite, absent de la config métier | `bootstrap_net_profit` rééchantillonne des résultats observés, qui n'existent pas avant une relance ; `sensitivity_grid` porte sur la politique d'octroi, pas sur une relance ; l'incertitude principale est l'uplift |
 | D22 | 2026-12-09 | Surveillance | Cohortes mensuelles par date de demande, mesurées seulement quand tous leurs prêts sont échus ; PSI contre les lignes d'entraînement du modèle ; seuils d'alerte dans `configs/data.yaml` (`monitoring`, `drift.critical_psi`), sans alerte sous 100 prêts ; rapport dans la table `monitoring_report` (migration 0004) et dans MLflow | Une cohorte partielle ne montre que les prêts courts ; une alerte demande une revue, jamais un réentraînement automatique |
+| D23 | 2026-12-09 | Utilisateur cible (Q1) | L'analyste risque : lit le portefeuille, demande pourquoi un dossier a ce score, prépare des décisions qu'une personne valide | Fixe le ton et les règles du prompt commun `agent/prompts/risk_analyst.md` |
+| D24 | 2026-12-09 | Agents (Q6) | Un même LLM ; chaque agent a son prompt et ses outils ; un orchestrateur les enchaîne (S13) | Un seul client, un seul journal, une seule trace par question |
+| D25 | 2026-12-09 | LLM et SDK (Q8) | Claude Opus 5.5 (`claude-opus-5-5`, effort `high`) via le SDK `anthropic` ; boucle d'outils écrite dans `agent/llm.py` (pas de framework d'agents) ; en cas de refus, l'API répond avec un autre modèle (`fallbacks: "default"`) ; chaque appel d'outil écrit une ligne dans `audit_log` avec le rôle propriétaire ; chaque question est une trace MLflow (tokens, latence, coût, version du prompt) ; la version d'un prompt est l'empreinte de son texte | Chaque appel d'outil doit passer par le journal ; l'agent ne peut ni écrire ni effacer son propre journal ; une réponse se rattache au prompt exact |
 
 ## À confirmer (ne bloquent pas S0 à S2)
 
 | # | Sujet | Proposition par défaut | À trancher avant |
 |---|---|---|---|
-| Q1 | Utilisateur cible | Analyste risque (lecture du portefeuille, explication, recommandation) | S10 |
 | Q2 | Chargement du dataset | D'un coup d'abord ; rejeu par date en option | S4 |
 | Q3 | Interface | Streamlit pour la démo, outils exposés en serveur MCP ensuite | S17 |
 | Q4 | `age` et `location` | Gardés dans le modèle actuel ; jamais proposés comme levier ; audit d'équité au S18 | S7 |
 | Q5 | Relance : uplift et coût par défaut | Uplift 5 / 15 / 30 % en sensibilité ; coût de contact repris de la config métier | S8 |
-| Q6 | Agents | Un même LLM avec un prompt et des outils par agent, sous un orchestrateur | S10 |
 | Q7 | Visualisation | Gabarits seulement en première version ; code libre en bac à sable plus tard | S14 |
-| Q8 | LLM et SDK | À choisir au moment du sprint, avec le modèle le plus récent disponible | S10 |

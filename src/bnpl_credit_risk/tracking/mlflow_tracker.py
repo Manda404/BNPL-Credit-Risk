@@ -187,6 +187,15 @@ class MLflowTracker:
             mlflow.log_artifacts(str(path), artifact_path="benchmark_bundle")
         self._reference(path, run_id, "model_comparison")
 
+    def tracing(self) -> Any | None:
+        """MLflow pointed at the project experiment, to record agent traces; None when
+        tracking is disabled."""
+        if not self.enabled:
+            return None
+        mlflow = self._mlflow()
+        self._configure(mlflow)
+        return mlflow
+
     def log_monitoring_report(self, report: dict[str, Any]) -> str | None:
         """One run per monitoring report (data_platform/monitoring.py): a metric per
         mature cohort, the whole report as JSON. Returns the run id."""

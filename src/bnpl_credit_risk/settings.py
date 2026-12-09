@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from bnpl_credit_risk.constants import (
@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     # Operational database (docker-compose.db.yml). Passwords come from .env.
     database_url: str = "postgresql+psycopg://bnpl_owner@127.0.0.1:55433/bnpl"
     database_readonly_url: str = "postgresql+psycopg://agent_readonly@127.0.0.1:55433/bnpl"
+    # Agents (Claude API). Unset: the SDK uses the `ant auth login` profile instead.
+    anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
 
     def resolve(self, relative_path: str) -> Path:
         path = Path(relative_path)

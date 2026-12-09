@@ -326,3 +326,16 @@ prédite, aucune variable en dérive, aucune alerte.
 
 Démonstration :
 [notebooks/agents/monitoring/01_model_monitoring.ipynb](../../notebooks/agents/monitoring/01_model_monitoring.ipynb).
+
+## 14. Journal des agents
+
+Chaque appel d'outil d'un agent écrit une ligne dans `audit_log` : qui a posé la
+question, laquelle, quel agent, quel outil avec quels arguments, la requête SQL
+exécutée et la version du modèle utilisée. La ligne est écrite avec le rôle
+propriétaire (`agent/audit.py`) : l'agent, qui travaille avec `agent_readonly`,
+ne peut ni écrire ni effacer son propre journal. Un appel qui échoue est journalisé
+aussi.
+
+Le reste de l'échange (prompt et sa version, appels au modèle, tokens, latence,
+coût) est une trace MLflow par question, dans l'expérience `bnpl_credit_risk`
+(décision D25).

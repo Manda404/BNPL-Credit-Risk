@@ -30,6 +30,7 @@ prometheus-client = "^0.25.0"
 sqlalchemy = "^2.0"
 alembic = "^1.18"
 psycopg = {version = "^3.2", extras = ["binary"]}
+anthropic = "^2.18.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.3"

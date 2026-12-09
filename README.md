@@ -358,6 +358,7 @@ notebooks/
 ├── machine_learning/            Model workflow: 00 through 09
 └── agents/                      One folder per agent: sql_agent/, explainability_agent/, decision_agent/, monitoring/
 src/bnpl_credit_risk/
+├── agent/                       Agents: tool interface, audit log, versioned prompts, Claude client
 ├── api/                         FastAPI app, schemas, service and middleware
 ├── data/                        Loading, cleaning, validation, splitting and drift
 ├── features/                    Feature engineering, statistical selection and leakage controls
