@@ -144,3 +144,16 @@ def test_top_agreement() -> None:
 
     assert top_agreement({"a": a, "b": b})["same_top"]
     assert not top_agreement({"a": a, "c": c})["same_top"]
+
+
+def test_occlusion_ranks_the_feature_that_moves_the_pd() -> None:
+    from bnpl_credit_risk.explain.shap_explainer import occlusion_effects
+
+    model = AgeAndAmountModel()
+    portfolio = pd.DataFrame([_application(45, 1000.0), _application(50, 2000.0)])
+
+    effects = occlusion_effects(model, _application(25, 1500.0), portfolio)
+
+    assert effects.index[0] == "age"  # being under 30 adds 0.5 to the PD
+    assert effects["age"] == pytest.approx(0.5)
+    assert effects["purchase_amount"] == pytest.approx(0.0)  # 1500 is the median

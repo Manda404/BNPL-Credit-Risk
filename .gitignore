@@ -54,3 +54,6 @@ mlruns/
 .claude/
 .vscode/
 .idea/
+
+# Chat app users (make app-user NAME=...): password hashes, never commit
+.app_users

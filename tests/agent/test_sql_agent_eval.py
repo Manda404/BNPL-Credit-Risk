@@ -5,7 +5,7 @@ BNPL_RUN_AGENT_EVAL=1, on the database of `make db-load && make db-score`:
 
     BNPL_RUN_AGENT_EVAL=1 poetry run python -m pytest tests/agent -s --no-cov
 
-A question passes when the agent's last query returns the same values as the
+A question passes when one of the agent's queries returns the same values as the
 reference query: the SQL text, column names and order, extra columns and rounding
 do not matter. The agent must answer at least 90 % of the questions.
 """
@@ -75,11 +75,14 @@ def matches(reference: pd.DataFrame, candidate: pd.DataFrame) -> bool:
     return False
 
 
-def last_result(answer) -> pd.DataFrame | None:
-    for call in reversed(answer.tool_calls):
-        if call["tool"] == "run_select" and not call["is_error"]:
-            return frame(json.loads(call["output"])["data"])
-    return None
+def results(answer) -> list[pd.DataFrame]:
+    """What each successful query of the agent returned: it may check its answer with
+    a second query."""
+    return [
+        frame(json.loads(call["output"])["data"])
+        for call in answer.tool_calls
+        if call["tool"] == "run_select" and not call["is_error"]
+    ]
 
 
 def test_the_sql_agent_answers_the_reference_questions() -> None:
@@ -92,8 +95,7 @@ def test_the_sql_agent_answers_the_reference_questions() -> None:
         reference = frame(run_select(sql=item["sql"]).data)
         answer = ask_sql_agent(item["question"], settings, config, "sql_agent_eval", engine)
         cost += answer.cost_usd or 0.0
-        candidate = last_result(answer)
-        if candidate is None or not matches(reference, candidate):
+        if not any(matches(reference, candidate) for candidate in results(answer)):
             failures.append(item["question"])
 
     passed = 1 - len(failures) / len(QUESTIONS)

@@ -27,14 +27,16 @@ from bnpl_credit_risk.exceptions import ConfigError
 from bnpl_credit_risk.settings import ProjectConfig, Settings
 from bnpl_credit_risk.tracking.mlflow_tracker import MLflowTracker
 
-MODEL = "claude-opus-5-5"
+# Haiku: enough for these agents, and ~40x cheaper than Opus. Haiku has no server-side refusal fallback.
+MODEL = "claude-haiku-5-5"
 EFFORT = "high"
 MAX_TOKENS = 16000
 MAX_TURNS = 10
-# On a refusal, the API answers with another model in the same call.
-FALLBACK_BETA = "server-side-fallback-2026-07-01"
 # Dollars per million tokens: input, output, cache read, cache write.
-PRICES = {"claude-opus-5-5": (4.00, 20.00, 0.20, 5.00)}
+PRICES = {
+    "claude-haiku-5-5": (0.10, 0.50, 0.01, 0.125),
+    "claude-opus-5-5": (4.00, 20.00, 0.20, 5.00),
+}
 USAGE_FIELDS = (
     "input_tokens",
     "output_tokens",
@@ -46,7 +48,7 @@ USAGE_FIELDS = (
 @dataclass
 class Answer:
     text: str
-    stop_reason: str | None  # end_turn, or refusal when every model declined
+    stop_reason: str | None  # end_turn, or refusal when the model declined
     tool_calls: list[dict[str, Any]]
     usage: dict[str, int]
     cost_usd: float | None  # None when a model without a known price answered
@@ -165,8 +167,6 @@ def _call_model(
             tools=[tool.definition() for tool in tools],
             messages=messages,
             output_config={"effort": EFFORT},
-            betas=[FALLBACK_BETA],
-            fallbacks="default",
         )
         if live is not None:
             live.set_attributes(

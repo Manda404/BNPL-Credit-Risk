@@ -10,7 +10,7 @@ Applications are those `make db-score` scored: the ones the model never saw.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 from sqlalchemy import Engine, text
 
+from bnpl_credit_risk.data_platform.campaigns import draw_control
 from bnpl_credit_risk.data_platform.db import create_db_engine
 from bnpl_credit_risk.evaluation import business_value as bv
 from bnpl_credit_risk.models.registry import resolve_model_dir
@@ -38,7 +39,7 @@ UPLIFTS = (0.05, 0.15, 0.30)  # docs/agent/decisions.md, Q5
 SCORED = """
 SELECT p.application_id, p.customer_id, p.country, p.category, p.merchant,
        p.purchase_amount, p.bnpl_installments, p.default_flag, p.pd, p.model_version,
-       f.credit_score, f.employment_type
+       f.credit_score, f.employment_type, f.monthly_income, f.debt_to_income_ratio
 FROM v_portfolio p
 JOIN v_application_features f USING (application_id)
 WHERE p.model_version = :model_version
@@ -152,10 +153,14 @@ def simulate_campaign(
     control_share: float = 0.10,
     n_samples: int | None = None,
     engine: Engine | None = None,
+    uplift_by_target: Mapping[int, float] | None = None,
 ) -> AnalysisResult:
     """Expected gain of contacting `targets` (application ids) if a contact cuts their
     PD by `uplift` (relative), with an interval, a sensitivity to the uplift and a
     control group.
+
+    `uplift_by_target` (application id -> relative PD cut, from the uplift model of
+    notebook 10) replaces the single `uplift` for the expected gain and the interval.
 
     The uplift is an assumption: the data holds no relaunch. A random `control_share`
     of the targets is kept uncontacted to measure the real effect afterwards.
@@ -174,15 +179,21 @@ def simulate_campaign(
     seed = settings.random_seed
     rng = np.random.default_rng(seed)
     selected = frame[frame["application_id"].isin(targets)].reset_index(drop=True)
-    is_control = np.zeros(len(selected), dtype=bool)
-    is_control[rng.choice(len(selected), round(control_share * len(selected)), replace=False)] = (
-        True
-    )
+    # The same draw as the campaign saved by `campaigns.create_draft` with this seed.
+    control = draw_control(selected["application_id"].tolist(), control_share, rng)
+    is_control = selected["application_id"].isin(control).to_numpy()
     treated = selected[~is_control].reset_index(drop=True)
     flows = bv.loan_cash_flows(treated, config.business)
     probability = treated["pd"].to_numpy()
+    effect = (
+        treated["application_id"].map(uplift_by_target).to_numpy(dtype=float)
+        if uplift_by_target is not None
+        else np.full(len(treated), uplift)
+    )
+    if not ((effect >= 0) & (effect <= 1)).all():
+        raise ValueError("every uplift must be a relative PD reduction in [0, 1]")
 
-    def gain(effect: float) -> float:
+    def gain(effect: float | np.ndarray) -> float:
         everyone = np.ones(len(treated), dtype=bool)
         with_contact = bv.campaign_forecast(flows, probability * (1 - effect), everyone)
         without = bv.campaign_forecast(flows, probability, everyone)
@@ -193,13 +204,26 @@ def simulate_campaign(
     simulated = np.array(
         [
             (
-                bv.realized_profit(flows, draw < probability * (1 - uplift))
+                bv.realized_profit(flows, draw < probability * (1 - effect))
                 - bv.realized_profit(flows, draw < probability)
             ).sum()
             for draw in draws
         ]
     ) - cost_per_contact * len(treated)
 
+    notes = []
+    expected, probability_of_loss = gain(effect), float((simulated < 0).mean())
+    if expected > 0 and probability_of_loss > 0.5:
+        notes.append(
+            "Skewed gain: in most draws no contacted loan would have defaulted, so the "
+            "campaign loses its contact cost; the positive mean comes from the rarer draws "
+            "where a contact prevents a default."
+        )
+    if not is_control.any():
+        notes.append(
+            "Too few targets for a control group: the effect of this campaign could not be "
+            "measured afterwards."
+        )
     return AnalysisResult(
         data={
             "targets": len(selected),
@@ -207,10 +231,10 @@ def simulate_campaign(
             "control": int(is_control.sum()),
             "control_ids": sorted(int(i) for i in selected.loc[is_control, "application_id"]),
             "contact_cost": cost_per_contact * len(treated),
-            "expected_gain": gain(uplift),
+            "expected_gain": expected,
             "gain_5%": float(np.quantile(simulated, 0.05)),
             "gain_95%": float(np.quantile(simulated, 0.95)),
-            "probability_of_loss": float((simulated < 0).mean()),
+            "probability_of_loss": probability_of_loss,
             "sensitivity": {effect: gain(effect) for effect in sorted({*UPLIFTS, uplift})},
         },
         assumptions={
@@ -223,9 +247,15 @@ def simulate_campaign(
         },
         model_version=version,
         notes=[
-            f"The uplift ({uplift:.0%}) is assumed, not measured: compare the contacted "
-            "customers with the control group to measure it.",
+            (
+                "The uplift is per target, estimated by the T-learner of notebook 10 on a "
+                "SIMULATED relaunch (the data holds none): an illustration, not a measure."
+                if uplift_by_target is not None
+                else f"The uplift ({uplift:.0%}) is assumed, not measured."
+            )
+            + " Compare the contacted customers with the control group to measure it.",
             "The interval covers the randomness of defaults, not the uncertainty on the uplift: "
             "see the sensitivity.",
+            *notes,
         ],
     )

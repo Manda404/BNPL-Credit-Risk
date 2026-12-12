@@ -1,5 +1,6 @@
 .PHONY: install lint format format-check typecheck test ci predict-batch clean serve-api test-api \
-	db-up db-down db-reset db-migrate db-load db-score db-explain db-monitor db-psql db-diagram
+	db-up db-down db-reset db-migrate db-load db-score db-explain db-monitor db-psql db-diagram \
+	campaign-list campaign-approve campaign-cancel campaign-measure app app-user
 
 install:
 	poetry install
@@ -65,6 +66,26 @@ db-explain:
 
 db-monitor:
 	poetry run python -m bnpl_credit_risk.data_platform.monitoring
+
+# Campagnes : la validation est humaine (BY = votre nom), aucun agent ne peut la faire.
+campaign-list:
+	poetry run python -m bnpl_credit_risk.data_platform.campaigns list
+
+campaign-approve:
+	poetry run python -m bnpl_credit_risk.data_platform.campaigns approve $(ID) --by "$(BY)"
+
+campaign-cancel:
+	poetry run python -m bnpl_credit_risk.data_platform.campaigns cancel $(ID)
+
+campaign-measure:
+	poetry run python -m bnpl_credit_risk.data_platform.campaigns measure $(ID)
+
+# Interface de chat (S17) : http://localhost:8501 ; un utilisateur par make app-user NAME=<nom>.
+app:
+	poetry run streamlit run app/streamlit_app.py --server.address 127.0.0.1
+
+app-user:
+	poetry run python -m bnpl_credit_risk.agent.auth "$(NAME)"
 
 db-psql:
 	$(DB_COMPOSE) exec postgres psql -U bnpl_owner -d bnpl

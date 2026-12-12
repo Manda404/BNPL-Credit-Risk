@@ -43,6 +43,10 @@ pandas-stubs = "^2.2"
 types-pyyaml = "^6.0.12.20260518"
 httpx2 = "^2.13.0"
 
+
+[tool.poetry.group.app.dependencies]
+streamlit = "^1.68.0"
+
 [tool.poetry.scripts]
 bnpl-risk = "bnpl_credit_risk.cli:app"
 bnpl-api = "bnpl_credit_risk.api.cli:main"

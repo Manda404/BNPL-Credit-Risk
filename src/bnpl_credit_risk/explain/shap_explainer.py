@@ -169,6 +169,30 @@ def counterfactual(
     return {**result, "status": "not_reachable"}
 
 
+def occlusion_effects(
+    model: FittedBoostingModel, application: pd.Series, reference: pd.DataFrame
+) -> pd.Series:
+    """PD change when each feature of `application` is replaced by its typical value in
+    `reference` (median, or most frequent category), strongest first.
+
+    A second local method, to check SHAP on one application: no sampling, no new
+    dependency. Positive: the actual value raises the PD."""
+    frame = application[model.feature_names].to_frame().T.infer_objects()
+    changed = pd.concat([frame] * len(model.feature_names), ignore_index=True)
+    for i, feature in enumerate(model.feature_names):
+        column = reference[feature]
+        typical = (
+            column.median() if pd.api.types.is_numeric_dtype(column) else column.mode().iloc[0]
+        )
+        changed[feature] = changed[feature].where(changed.index != i, typical)
+    effects = model.predict_default_probability(frame)[0] - model.predict_default_probability(
+        changed
+    )
+    return pd.Series(effects, index=model.feature_names, name="pd_change").sort_values(
+        key=np.abs, ascending=False
+    )
+
+
 def top_agreement(rankings: dict[str, pd.Series], k: int = 3) -> dict[str, Any]:
     """Do the methods name the same top-k features (order ignored)?"""
     tops = {method: list(ranking.index[:k]) for method, ranking in rankings.items()}

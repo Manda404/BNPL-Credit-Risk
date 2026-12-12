@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     database_readonly_url: str = "postgresql+psycopg://agent_readonly@127.0.0.1:55433/bnpl"
     # Agents (Claude API). Unset: the SDK uses the `ant auth login` profile instead.
     anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
+    # Chat app (app/): one `name:password-hash` line per user, written by `make app-user`.
+    app_users_file: str = ".app_users"
 
     def resolve(self, relative_path: str) -> Path:
         path = Path(relative_path)

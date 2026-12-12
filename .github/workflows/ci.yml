@@ -53,6 +53,8 @@ jobs:
       BNPL_DATABASE_URL: postgresql+psycopg://bnpl_owner:ci-owner@127.0.0.1:55433/bnpl
       BNPL_DATABASE_READONLY_URL: postgresql+psycopg://agent_readonly:ci-agent@127.0.0.1:55433/bnpl
       BNPL_REQUIRE_DB: "1" # database tests fail instead of being skipped
+      # Only the agent evaluation step uses it; absent on forks, where that step is skipped.
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-poetry
@@ -68,6 +70,14 @@ jobs:
       - name: Unit and integration tests
         # Coverage threshold: [tool.coverage.report] fail_under in pyproject.toml.
         run: poetry run python -m pytest --cov-report=xml
+      - name: Agent evaluation (small sample)
+        # Four end-to-end scenarios with Claude Haiku, a fraction of a cent; the
+        # threshold is FAIL_UNDER in the test. The full set runs locally:
+        # BNPL_RUN_AGENT_EVAL=1 poetry run python -m pytest tests/agent -s --no-cov
+        if: env.ANTHROPIC_API_KEY != ''
+        env:
+          BNPL_RUN_AGENT_EVAL: "1"
+        run: poetry run python -m pytest tests/integration/test_agent_ci_eval.py -s --no-cov
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@v4
