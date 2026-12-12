@@ -1,6 +1,6 @@
 .PHONY: install lint format format-check typecheck test ci predict-batch clean serve-api test-api \
 	db-up db-down db-reset db-migrate db-load db-score db-explain db-monitor db-psql db-diagram \
-	campaign-list campaign-approve campaign-cancel campaign-measure app app-user
+	campaign-list campaign-approve campaign-cancel campaign-measure app app-user model-card
 
 install:
 	poetry install
@@ -86,6 +86,10 @@ app:
 
 app-user:
 	poetry run python -m bnpl_credit_risk.agent.auth "$(NAME)"
+
+# Model card + audit d'équité du modèle publié (S18) : à relancer à chaque nouveau modèle.
+model-card:
+	poetry run python -m bnpl_credit_risk.evaluation.model_card
 
 db-psql:
 	$(DB_COMPOSE) exec postgres psql -U bnpl_owner -d bnpl

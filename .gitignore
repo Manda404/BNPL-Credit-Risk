@@ -35,6 +35,7 @@ artifacts/models/*
 artifacts/metrics/*
 artifacts/figures/*
 artifacts/benchmarks/*
+artifacts/reports/*
 !artifacts/models/.gitkeep
 !artifacts/metrics/.gitkeep
 !artifacts/figures/.gitkeep
